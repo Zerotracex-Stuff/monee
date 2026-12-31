@@ -341,12 +341,14 @@ class _BudgetPreview extends StatelessWidget {
                       child: const Icon(Icons.checklist_rounded, color: MoneeColors.mint, size: 21),
                     ),
                     const SizedBox(width: 12),
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text('Monthly Essentials', style: context.texts.titleMedium),
-                        Text('December · 11 days left', style: context.texts.bodySmall),
-                      ],
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text('Monthly Essentials', maxLines: 1, overflow: TextOverflow.ellipsis, style: context.texts.titleMedium),
+                          Text('December · 11 days left', maxLines: 1, overflow: TextOverflow.ellipsis, style: context.texts.bodySmall),
+                        ],
+                      ),
                     ),
                     const Spacer(),
                     Text('72%', style: context.texts.titleMedium?.copyWith(color: MoneeColors.mintDeep)),
@@ -443,12 +445,15 @@ class _InsightPreview extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(height: 12),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Text('\$1,984', style: context.texts.titleMedium),
-                      Text(' / \$3,200', style: context.texts.bodySmall),
-                    ],
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Text('\$1,984', style: context.texts.titleMedium),
+                        Text(' / \$3,200', style: context.texts.bodySmall),
+                      ],
+                    ),
                   ),
                 ],
               ),
