@@ -9,10 +9,13 @@ Monee is an offline-first personal finance app built in Flutter — a ground-up 
 - **Budgets** — weekly to yearly periods, category limits, rollover, pinning and per-period progress.
 - **Goals** — savings, lending and borrowing goals backed by real ledger contributions.
 - **Insights** — spending donuts, cash-flow bars, category trends, heatmaps and month-over-month comparisons.
-- **Automation** — smart title → category rules, one-tap templates and a bank-message parser.
+- **Automation** — smart title → category rules, one-tap templates and a bank-message parser (also used when you share a message into Monee).
 - **Money tools** — currency converter with live rate refresh, loan/EMI calculator, compound interest and a bill splitter.
 - **Data** — JSON backup/restore, CSV export and import, upcoming/recurring timeline and an activity log.
-- **Privacy** — everything lives in local SQLite; PIN lock, "hide amounts" mode and **Hidden savings** (secret accounts that vanish from balances, activity, insights, budgets and pickers until revealed for the session, optionally gated by your PIN).
+- **Safe to spend & cash-flow forecast** — the Home card turns your remaining budgets and unpaid bills into one daily allowance, then projects your balance 30 or 60 days ahead from unpaid items and recurring schedules. Tapping it opens the full breakdown with the lowest projected balance and every upcoming money movement.
+- **Bill reminders & auto-post** — local Android notifications remind you when unpaid bills and recurring payments are due (including today's overdue-by-time items), restored after reboot or app update. Due recurring subscriptions, bills and recurring income can post automatically when Monee opens and on resume, or in one tap from the Upcoming section.
+- **Quick capture** — add an Android **home-screen widget** showing your balance (masked when amounts are hidden) with a one-tap **+** button, long-press the Monee icon for a **New transaction** launcher shortcut, or **share a bank alert / payment SMS** into Monee from any app to open the floating editor pre-filled by the message parser.
+- **Privacy** — everything lives in local SQLite; PIN lock with optional **fingerprint/face unlock** on the lock screen, **Hide in app switcher** (blurred recents previews and blocked screenshots via `FLAG_SECURE`), "hide amounts" mode and **Hidden savings** (secret accounts that vanish from balances, activity, insights, budgets and pickers until revealed for the session, optionally gated by your PIN).
 - **Guided setup** — first-run onboarding collects your name, base currency and first account (type, name and starting balance) so the ledger starts with your numbers.
 - **Demo mode** — load a rich sample ledger from onboarding or settings; a floating **Exit demo** button clears the sample data and returns to onboarding.
 - **Quick entry** — the add-transaction screen floats as a rounded sheet over the receding ledger; tap outside, swipe down or use the close button to dismiss. It keeps amount, type, category, account, date/time, repeat, paid state, note and receipt on one compact card, with type, account and repeat pickers in sheets.

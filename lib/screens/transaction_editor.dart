@@ -16,7 +16,24 @@ import 'categories_screen.dart';
 
 class TransactionEditorScreen extends StatefulWidget {
   final String? txId;
-  const TransactionEditorScreen({super.key, this.txId});
+
+  /// Optional values used when a message is shared into Monee or another
+  /// screen wants the editor to open already filled in.
+  final String? prefillTitle;
+  final double? prefillAmount;
+  final bool? prefillIncome;
+  final String? prefillCategoryId;
+  final String? prefillNote;
+
+  const TransactionEditorScreen({
+    super.key,
+    this.txId,
+    this.prefillTitle,
+    this.prefillAmount,
+    this.prefillIncome,
+    this.prefillCategoryId,
+    this.prefillNote,
+  });
 
   @override
   State<TransactionEditorScreen> createState() => _TransactionEditorScreenState();
@@ -83,6 +100,25 @@ class _TransactionEditorScreenState extends State<TransactionEditorScreen> {
           ? kFallbackExpenseCategory
           : (_pickerCategories(state, TxType.expense).isNotEmpty ? _pickerCategories(state, TxType.expense).first.id : '');
       _date = DateTime.now();
+      if (widget.prefillIncome != null) _type = widget.prefillIncome! ? TxType.income : TxType.expense;
+      final prefillTitle = widget.prefillTitle?.trim() ?? '';
+      if (prefillTitle.isNotEmpty) _titleController.text = prefillTitle;
+      if (widget.prefillAmount != null && widget.prefillAmount! > 0) {
+        _amountController.text = widget.prefillAmount!.abs().toStringAsFixed(2);
+      }
+      if ((widget.prefillNote ?? '').isNotEmpty) _noteController.text = widget.prefillNote!;
+      final allowed = _pickerCategories(state, _type);
+      final hintedId = widget.prefillCategoryId;
+      if (hintedId != null && allowed.any((c) => c.id == hintedId)) {
+        _categoryId = hintedId;
+        _categoryTouched = true;
+      } else if (prefillTitle.isNotEmpty) {
+        final suggestion = state.suggestCategoryId(prefillTitle);
+        if (allowed.any((c) => c.id == suggestion)) _categoryId = suggestion;
+      }
+      if (allowed.isNotEmpty && !allowed.any((c) => c.id == _categoryId)) {
+        _categoryId = _defaultCategory(state, _type, allowed);
+      }
     }
   }
 

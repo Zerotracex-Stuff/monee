@@ -783,6 +783,11 @@ class AppSettings {
   final double budgetAlertThreshold;
   final int firstDayOfWeek;
   final List<String> hiddenAccountIds;
+  final bool remindersEnabled;
+  final bool remindersPrompted;
+  final bool autoPostRecurring;
+  final bool biometricEnabled;
+  final bool hideInRecents;
 
   const AppSettings({
     this.themeMode = 'system',
@@ -802,6 +807,7 @@ class AppSettings {
     this.pinHash,
     this.pinEnabled = false,
     this.homeSections = const {
+      'safeToSpend': true,
       'budgets': true,
       'insights': true,
       'goals': true,
@@ -810,6 +816,11 @@ class AppSettings {
     this.budgetAlertThreshold = 0.8,
     this.firstDayOfWeek = 1,
     this.hiddenAccountIds = const [],
+    this.remindersEnabled = true,
+    this.remindersPrompted = false,
+    this.autoPostRecurring = true,
+    this.biometricEnabled = false,
+    this.hideInRecents = false,
   });
 
   AppSettings copyWith({
@@ -833,6 +844,11 @@ class AppSettings {
     double? budgetAlertThreshold,
     int? firstDayOfWeek,
     List<String>? hiddenAccountIds,
+    bool? remindersEnabled,
+    bool? remindersPrompted,
+    bool? autoPostRecurring,
+    bool? biometricEnabled,
+    bool? hideInRecents,
   }) =>
       AppSettings(
         themeMode: themeMode ?? this.themeMode,
@@ -855,6 +871,11 @@ class AppSettings {
         budgetAlertThreshold: budgetAlertThreshold ?? this.budgetAlertThreshold,
         firstDayOfWeek: firstDayOfWeek ?? this.firstDayOfWeek,
         hiddenAccountIds: hiddenAccountIds ?? this.hiddenAccountIds,
+        remindersEnabled: remindersEnabled ?? this.remindersEnabled,
+        remindersPrompted: remindersPrompted ?? this.remindersPrompted,
+        autoPostRecurring: autoPostRecurring ?? this.autoPostRecurring,
+        biometricEnabled: biometricEnabled ?? this.biometricEnabled,
+        hideInRecents: hideInRecents ?? this.hideInRecents,
       );
 
   Map<String, dynamic> toJson() => {
@@ -878,6 +899,11 @@ class AppSettings {
         'budgetAlertThreshold': budgetAlertThreshold,
         'firstDayOfWeek': firstDayOfWeek,
         'hiddenAccountIds': hiddenAccountIds,
+        'remindersEnabled': remindersEnabled,
+        'remindersPrompted': remindersPrompted,
+        'autoPostRecurring': autoPostRecurring,
+        'biometricEnabled': biometricEnabled,
+        'hideInRecents': hideInRecents,
       };
 
   factory AppSettings.fromJson(Map<String, dynamic> j) {
@@ -890,6 +916,7 @@ class AppSettings {
     }
     final rawSections = j['homeSections'];
     final sections = <String, bool>{
+      'safeToSpend': true,
       'budgets': true,
       'insights': true,
       'goals': true,
@@ -921,6 +948,11 @@ class AppSettings {
       budgetAlertThreshold: (j['budgetAlertThreshold'] as num?)?.toDouble() ?? 0.8,
       firstDayOfWeek: (j['firstDayOfWeek'] as num?)?.toInt() ?? 1,
       hiddenAccountIds: _decodeList(j['hiddenAccountIds']),
+      remindersEnabled: j['remindersEnabled'] != false,
+      remindersPrompted: j['remindersPrompted'] == true,
+      autoPostRecurring: j['autoPostRecurring'] != false,
+      biometricEnabled: j['biometricEnabled'] == true,
+      hideInRecents: j['hideInRecents'] == true,
     );
   }
 }

@@ -6,6 +6,7 @@ import '../data/models.dart';
 import '../theme/app_theme.dart';
 import '../widgets/charts.dart';
 import '../widgets/recede_route.dart';
+import '../widgets/safe_to_spend_card.dart';
 import '../widgets/transaction_tile.dart';
 import '../widgets/ui.dart';
 import 'accounts_screen.dart';
@@ -77,8 +78,10 @@ class HomeTab extends StatelessWidget {
     final recent = state.transactions.take(5).toList();
     final topCategories = categoryTotals.entries.toList()..sort((a, b) => b.value.compareTo(a.value));
 
+    final showSafeToSpend = settings.homeSections['safeToSpend'] ?? true;
     final showBudgets = settings.homeSections['budgets'] ?? true;
     final showInsights = settings.homeSections['insights'] ?? true;
+    final dueRecurring = state.dueRecurringCount;
     final showGoals = settings.homeSections['goals'] ?? true;
     final showUpcoming = settings.homeSections['upcoming'] ?? true;
 
@@ -321,6 +324,12 @@ class HomeTab extends StatelessWidget {
             ),
           ],
         ),
+
+        // Safe to spend + cash-flow forecast
+        if (showSafeToSpend) ...[
+          const SizedBox(height: 12),
+          const SafeToSpendCard(),
+        ],
 
         // Budgets preview
         if (showBudgets) ...[
@@ -615,8 +624,20 @@ class HomeTab extends StatelessWidget {
           SectionHeader(
             title: 'Upcoming & unpaid',
             subtitle: '${unpaid.length} item${unpaid.length == 1 ? '' : 's'} waiting',
-            actionLabel: 'Activity',
-            onAction: () => onOpenTab?.call(1),
+            actionLabel: dueRecurring > 0 ? 'Post $dueRecurring due' : 'Activity',
+            onAction: () async {
+              if (dueRecurring <= 0) {
+                onOpenTab?.call(1);
+                return;
+              }
+              final posted = await state.autoPostDueRecurring(force: true);
+              if (!context.mounted) return;
+              Haptics.success();
+              showMoneeSnack(
+                context,
+                posted == 1 ? '1 recurring item posted' : '$posted recurring items posted',
+              );
+            },
           ),
           GlassCard(
             radius: Radii.lg,

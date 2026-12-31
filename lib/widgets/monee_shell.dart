@@ -4,6 +4,9 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../data/app_state.dart';
+import '../data/message_parser.dart';
+import '../data/quick_actions.dart';
+import '../data/reminder_service.dart';
 import '../screens/activity_tab.dart';
 import '../screens/budgets_tab.dart';
 import '../screens/home_tab.dart';
@@ -26,6 +29,8 @@ class _MoneeShellState extends State<MoneeShell>
     with TickerProviderStateMixin, WidgetsBindingObserver {
   int _index = 0;
   DateTime? _pausedAt;
+  QuickAction? _deferredAction;
+  late final Future<void> Function(QuickAction action) _quickHandler = _handleQuickAction;
 
   /// Unbounded controller eased to the selected tab index for the sliding pill.
   late final AnimationController _pill;
@@ -66,11 +71,75 @@ class _MoneeShellState extends State<MoneeShell>
       const InsightsTab(),
       MoreTab(onOpenTab: _select),
     ];
+    QuickActions.instance.bind(_quickHandler);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _maybeAskReminderPermission());
+  }
+
+  /// Asks for the Android 13+ notification permission once, the first time the
+  /// ledger opens with reminders enabled, so bill reminders actually arrive.
+  Future<void> _maybeAskReminderPermission() async {
+    if (!mounted) return;
+    final app = context.read<AppState>();
+    final s = app.settings;
+    if (!s.onboardingDone || s.remindersPrompted || !s.remindersEnabled) return;
+    await app.updateSettings(app.settings.copyWith(remindersPrompted: true));
+    final granted = await ReminderService.instance.requestPermission();
+    if (!granted && mounted) {
+      await app.updateSettings(app.settings.copyWith(remindersEnabled: false));
+    }
+  }
+
+  Future<void> _handleQuickAction(QuickAction action) async {
+    if (!mounted) return;
+    final app = context.read<AppState>();
+    if (!app.settings.onboardingDone) return;
+    if (!app.unlocked) {
+      // The lock screen is still covering the app; hold the request until the
+      // person unlocks instead of dropping the shared message or tap.
+      _deferredAction = action;
+      return;
+    }
+    _deliverQuickAction(action);
+  }
+
+  void _deliverQuickAction(QuickAction action) {
+    if (!mounted) return;
+    final app = context.read<AppState>();
+    final navigator = Navigator.of(context);
+    final text = (action.text ?? '').trim();
+    if (action.type == 'shared' && text.isNotEmpty) {
+      final parsed = parseBankMessage(app, text);
+      Haptics.tap();
+      if (parsed.amount == null) {
+        showMoneeSnack(context, 'Couldn’t find an amount in the shared message — add it below', error: true);
+      }
+      navigator.push(
+        RecedePageRoute<void>(
+          stack: true,
+          builder: (_) => TransactionEditorScreen(
+            prefillTitle: parsed.title.trim().isEmpty ? null : parsed.title,
+            prefillAmount: parsed.amount,
+            prefillIncome: parsed.amount == null ? null : parsed.isIncome,
+            prefillCategoryId: parsed.categoryId,
+            prefillNote: 'Shared message',
+          ),
+        ),
+      );
+    } else if (action.type == 'add') {
+      Haptics.medium();
+      navigator.push(
+        RecedePageRoute<void>(
+          stack: true,
+          builder: (_) => const TransactionEditorScreen(),
+        ),
+      );
+    }
   }
 
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    QuickActions.instance.unbind(_quickHandler);
     _pill.dispose();
     _tabController.dispose();
     super.dispose();
@@ -93,10 +162,24 @@ class _MoneeShellState extends State<MoneeShell>
     } else if (state == AppLifecycleState.resumed) {
       final pausedAt = _pausedAt;
       _pausedAt = null;
+      if (!mounted) return;
+      final app = context.read<AppState>();
       if (pausedAt != null &&
-          DateTime.now().difference(pausedAt) > const Duration(minutes: 2) &&
-          mounted) {
-        context.read<AppState>().lockApp();
+          DateTime.now().difference(pausedAt) > const Duration(minutes: 2)) {
+        app.lockApp();
+      }
+      // Pick up anything shared into Monee while we were in the background.
+      QuickActions.instance.consumePending();
+      if (app.unlocked) {
+        app.autoPostDueRecurring().then((posted) {
+          if (posted > 0 && mounted) {
+            Haptics.success();
+            showMoneeSnack(
+              context,
+              posted == 1 ? '1 recurring item auto-posted' : '$posted recurring items auto-posted',
+            );
+          }
+        });
       }
     }
   }
@@ -118,6 +201,16 @@ class _MoneeShellState extends State<MoneeShell>
     final bottomInset = MediaQuery.paddingOf(context).bottom;
     final showAdd = _index != 4;
     final demoMode = context.select<AppState, bool>((s) => s.settings.demoMode);
+    final quickReady = context.select<AppState, bool>(
+      (s) => s.settings.onboardingDone && s.unlocked,
+    );
+    if (quickReady && _deferredAction != null) {
+      final queued = _deferredAction!;
+      _deferredAction = null;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _deliverQuickAction(queued);
+      });
+    }
 
     return AmbientBackground(
       child: RecedeOnPush(

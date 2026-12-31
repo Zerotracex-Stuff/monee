@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../data/app_state.dart';
+import '../data/security_service.dart';
 import '../theme/ambient_background.dart';
 import '../theme/app_theme.dart';
 import '../widgets/ui.dart';
@@ -31,6 +32,26 @@ class _LockScreenState extends State<LockScreen> with SingleTickerProviderStateM
       TweenSequenceItem(tween: Tween(begin: -9, end: 7), weight: 2),
       TweenSequenceItem(tween: Tween(begin: 7, end: 0), weight: 1),
     ]).animate(CurvedAnimation(parent: _shakeController, curve: Curves.easeOut));
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _tryBiometric();
+    });
+  }
+
+  Future<void> _tryBiometric() async {
+    if (_checking || !mounted) return;
+    final state = context.read<AppState>();
+    if (!state.settings.biometricEnabled) return;
+    setState(() => _checking = true);
+    final ok = await SecurityService.instance.authenticate(
+      title: 'Unlock Monee',
+      subtitle: 'Confirm your fingerprint or face',
+    );
+    if (!mounted) return;
+    if (ok) {
+      await state.unlockApp();
+      return;
+    }
+    setState(() => _checking = false);
   }
 
   @override
@@ -88,7 +109,11 @@ class _LockScreenState extends State<LockScreen> with SingleTickerProviderStateM
             ),
             const SizedBox(height: 8),
             Text(
-              _error ? 'That PIN was not right. Try again.' : 'Enter your 4-digit PIN to unlock Monee',
+              _error
+                  ? 'That PIN was not right. Try again.'
+                  : state.settings.biometricEnabled
+                      ? 'Use biometrics or enter your 4-digit PIN'
+                      : 'Enter your 4-digit PIN to unlock Monee',
               textAlign: TextAlign.center,
               style: context.texts.bodyMedium?.copyWith(
                 color: _error ? MoneeColors.coral : context.colors.onSurfaceVariant,
@@ -129,6 +154,8 @@ class _LockScreenState extends State<LockScreen> with SingleTickerProviderStateM
               onDigit: _onDigit,
               onBackspace: _backspace,
               enabled: !_checking,
+              biometricEnabled: state.settings.biometricEnabled,
+              onBiometric: _tryBiometric,
             ),
             const Spacer(flex: 2),
             Padding(
@@ -156,8 +183,16 @@ class _Keypad extends StatelessWidget {
   final ValueChanged<String> onDigit;
   final VoidCallback onBackspace;
   final bool enabled;
+  final bool biometricEnabled;
+  final VoidCallback? onBiometric;
 
-  const _Keypad({required this.onDigit, required this.onBackspace, required this.enabled});
+  const _Keypad({
+    required this.onDigit,
+    required this.onBackspace,
+    required this.enabled,
+    this.biometricEnabled = false,
+    this.onBiometric,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -207,7 +242,17 @@ class _Keypad extends StatelessWidget {
         Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            const SizedBox(width: 74),
+            SizedBox(
+              width: 74,
+              height: 68,
+              child: biometricEnabled
+                  ? IconButton(
+                      onPressed: enabled ? onBiometric : null,
+                      tooltip: 'Unlock with biometrics',
+                      icon: Icon(Icons.fingerprint_rounded, size: 30, color: context.colors.primary),
+                    )
+                  : null,
+            ),
             const SizedBox(width: 24),
             key('0'),
             const SizedBox(width: 24),

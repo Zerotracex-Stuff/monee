@@ -5,6 +5,8 @@ import 'package:provider/provider.dart';
 import '../app_version.dart';
 import '../data/app_state.dart';
 import '../data/currency.dart';
+import '../data/reminder_service.dart';
+import '../data/security_service.dart';
 import '../theme/ambient_background.dart';
 import '../theme/app_theme.dart';
 import '../widgets/ui.dart';
@@ -173,6 +175,48 @@ Future<void> manageHiddenSavings(BuildContext context) async {
       },
     );
   });
+}
+
+Future<void> _toggleBiometric(BuildContext context, bool enable) async {
+  final state = context.read<AppState>();
+  if (!enable) {
+    await state.updateSettings(state.settings.copyWith(biometricEnabled: false));
+    return;
+  }
+  final available = await SecurityService.instance.canAuthenticate();
+  if (!context.mounted) return;
+  if (!available) {
+    Haptics.error();
+    showMoneeSnack(context, 'Set up fingerprint or face unlock in system settings first', error: true);
+    return;
+  }
+  final ok = await SecurityService.instance.authenticate(
+    title: 'Enable biometric unlock',
+    subtitle: 'Confirm it’s you to turn this on',
+  );
+  if (!context.mounted) return;
+  if (!ok) return;
+  await state.updateSettings(state.settings.copyWith(biometricEnabled: true));
+  if (!context.mounted) return;
+  Haptics.success();
+  showMoneeSnack(context, 'Biometric unlock is on');
+}
+
+Future<void> _toggleReminders(BuildContext context, bool enable) async {
+  final state = context.read<AppState>();
+  if (enable) {
+    final granted = await ReminderService.instance.requestPermission();
+    if (!context.mounted) return;
+    if (!granted) {
+      Haptics.error();
+      showMoneeSnack(context, 'Allow notifications for Monee in system settings to get reminders', error: true);
+      return;
+    }
+  }
+  await state.updateSettings(state.settings.copyWith(remindersEnabled: enable, remindersPrompted: true));
+  if (!context.mounted) return;
+  Haptics.tap();
+  if (enable) showMoneeSnack(context, 'Bill reminders are on');
 }
 
 Future<void> toggleHiddenReveal(BuildContext context, bool reveal) async {
@@ -604,6 +648,13 @@ class SettingsScreen extends StatelessWidget {
                   onChanged: (v) => state.updateSettings(s.copyWith(hideAmounts: v)),
                 ),
                 _SwitchTile(
+                  icon: Icons.savings_rounded,
+                  title: 'Safe to spend on dashboard',
+                  subtitle: 'Show today’s allowance and the 30-day cash-flow forecast on Home',
+                  value: s.homeSections['safeToSpend'] ?? true,
+                  onChanged: (v) => state.updateSettings(s.copyWith(homeSections: {...s.homeSections, 'safeToSpend': v})),
+                ),
+                _SwitchTile(
                   icon: Icons.donut_large_rounded,
                   title: 'Budgets on dashboard',
                   subtitle: 'Show budget cards on Home',
@@ -696,12 +747,60 @@ class SettingsScreen extends StatelessWidget {
                     subtitle: 'Verify your current PIN, then choose a new one',
                     onTap: () => _changePin(context),
                   ),
+                  Divider(height: 1, indent: 64, color: context.colors.outline.withValues(alpha: 0.18)),
+                  _SwitchTile(
+                    icon: Icons.fingerprint_rounded,
+                    title: 'Biometric unlock',
+                    subtitle: 'Use fingerprint or face instead of typing your PIN',
+                    value: s.biometricEnabled,
+                    onChanged: (v) => _toggleBiometric(context, v),
+                    last: true,
+                  ),
                 ],
+                Divider(height: 1, color: context.colors.outline.withValues(alpha: 0.2)),
+                _SwitchTile(
+                  icon: Icons.security_rounded,
+                  title: 'Hide in app switcher',
+                  subtitle: 'Blur recent-apps previews and block screenshots',
+                  value: s.hideInRecents,
+                  onChanged: (v) {
+                    Haptics.tap();
+                    state.updateSettings(state.settings.copyWith(hideInRecents: v));
+                  },
+                ),
                 Divider(height: 1, color: context.colors.outline.withValues(alpha: 0.2)),
                 SettingTile(
                   icon: Icons.lock_clock_rounded,
                   title: 'Auto-lock',
                   subtitle: 'Locks after 2 minutes in the background when PIN lock is on',
+                ),
+              ],
+            ),
+          ),
+
+          _Label('Reminders'),
+          GlassCard(
+            radius: 24,
+            padding: const EdgeInsets.symmetric(vertical: 4),
+            child: Column(
+              children: [
+                _SwitchTile(
+                  icon: Icons.notifications_active_rounded,
+                  title: 'Bill reminders',
+                  subtitle: 'Notify me when unpaid bills and recurring payments are due',
+                  value: s.remindersEnabled,
+                  onChanged: (v) => _toggleReminders(context, v),
+                ),
+                _SwitchTile(
+                  icon: Icons.autorenew_rounded,
+                  title: 'Auto-post recurring items',
+                  subtitle: 'Post due subscriptions, bills and recurring income when Monee opens',
+                  value: s.autoPostRecurring,
+                  onChanged: (v) {
+                    Haptics.tap();
+                    state.updateSettings(state.settings.copyWith(autoPostRecurring: v));
+                  },
+                  last: true,
                 ),
               ],
             ),

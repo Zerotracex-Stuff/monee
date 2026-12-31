@@ -1,0 +1,78 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:monee/data/app_state.dart';
+import 'package:monee/data/cash_flow.dart';
+import 'package:monee/data/message_parser.dart';
+import 'package:monee/data/models.dart';
+import 'package:monee/data/reminder_service.dart';
+
+void main() {
+  test('daily safe to spend reserves upcoming bills and splits across days', () {
+    expect(dailySafeToSpend(budgetRemaining: 900, upcomingBills: 300, daysLeft: 10), 60);
+    expect(dailySafeToSpend(budgetRemaining: 200, upcomingBills: 300, daysLeft: 10), 0);
+    expect(dailySafeToSpend(budgetRemaining: 500, upcomingBills: 0, daysLeft: 0), 500);
+  });
+
+  test('forecast applies items on their day including today', () {
+    final today = DateTime(2026, 3, 10);
+    final points = buildForecastBalances(
+      startingBalance: 1000,
+      today: today,
+      days: 3,
+      items: [
+        CashFlowItem(date: DateTime(2026, 3, 10, 18), amount: -100, label: 'Today'),
+        CashFlowItem(date: DateTime(2026, 3, 12), amount: -250, label: 'Later'),
+        CashFlowItem(date: DateTime(2026, 3, 20), amount: 500, label: 'Outside'),
+      ],
+    );
+    expect(points, [900, 900, 650, 650]);
+  });
+
+  test('bank message parser reads amount, direction and merchant', () {
+    final state = AppState();
+    final spent = parseBankMessage(state, 'Rs 450.00 debited at Starbucks');
+    expect(spent.amount, 450);
+    expect(spent.isIncome, isFalse);
+    expect(spent.title, contains('Starbucks'));
+    final received = parseBankMessage(state, 'INR 2500 credited from Salary');
+    expect(received.amount, 2500);
+    expect(received.isIncome, isTrue);
+    final empty = parseBankMessage(state, '   ');
+    expect(empty.amount, isNull);
+  });
+
+  test('reminder ids are stable and fit in 31 bits', () {
+    final a = reminderIdFor('rent@2026-03-10');
+    final b = reminderIdFor('rent@2026-03-10');
+    expect(a, b);
+    expect(a, inInclusiveRange(0, 0x7fffffff));
+    expect(reminderIdFor('rent@2026-04-10'), isNot(a));
+  });
+
+  test('reminder payload maps to the native fields', () {
+    final when = DateTime(2026, 3, 10, 9);
+    const key = 'rent';
+    final reminder = BillReminder(id: 7, title: 'Rent', body: 'Due tomorrow', when: when, key: key);
+    final map = reminder.toMap();
+    expect(map['id'], 7);
+    expect(map['title'], 'Rent');
+    expect(map['body'], 'Due tomorrow');
+    expect(map['when'], when.millisecondsSinceEpoch);
+  });
+
+  test('new settings flags round trip through JSON', () {
+    const settings = AppSettings(
+      remindersEnabled: false,
+      autoPostRecurring: false,
+      biometricEnabled: true,
+      hideInRecents: true,
+    );
+    final restored = AppSettings.fromJson(settings.toJson());
+    expect(restored.remindersEnabled, isFalse);
+    expect(restored.autoPostRecurring, isFalse);
+    expect(restored.biometricEnabled, isTrue);
+    expect(restored.hideInRecents, isTrue);
+    expect(restored.homeSections['safeToSpend'], isTrue);
+    expect(restored.remindersPrompted, isFalse);
+    expect(settings.remindersPrompted, isFalse);
+  });
+}

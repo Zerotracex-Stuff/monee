@@ -13,9 +13,13 @@ import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../theme/app_theme.dart';
+import 'cash_flow.dart';
 import 'currency.dart';
 import 'database.dart';
 import 'models.dart';
+import 'quick_actions.dart';
+import 'reminder_service.dart';
+import 'security_service.dart';
 
 const String kPrefsKey = 'monee_settings';
 const String kFallbackExpenseCategory = 'cat_uncategorized';
@@ -45,6 +49,18 @@ class AppState extends ChangeNotifier {
   List<ActivityLog> activity = [];
 
   bool _secretsRevealed = false;
+  bool _servicesPaused = false;
+
+  @override
+  void notifyListeners() {
+    super.notifyListeners();
+    if (initialized && !_servicesPaused) {
+      // Keep native bill reminders and the home-screen widget in sync with
+      // the ledger. Both services are safe no-ops outside Android.
+      ReminderService.instance.sync(this);
+      QuickActions.instance.updateWidget(this);
+    }
+  }
 
   /// Whether hidden savings are temporarily visible for this session.
   bool get secretsRevealed => _secretsRevealed;
@@ -135,7 +151,9 @@ class AppState extends ChangeNotifier {
         .toList();
     unlocked = !settings.pinEnabled;
     initialized = true;
+    await SecurityService.instance.setSecureScreen(settings.hideInRecents);
     notifyListeners();
+    await autoPostDueRecurring();
   }
 
   Future<void> _persistSettings() async {
@@ -143,6 +161,9 @@ class AppState extends ChangeNotifier {
   }
 
   Future<void> updateSettings(AppSettings next) async {
+    if (next.hideInRecents != settings.hideInRecents) {
+      SecurityService.instance.setSecureScreen(next.hideInRecents);
+    }
     settings = next;
     if (next.hiddenAccountIds.isEmpty) _secretsRevealed = false;
     Haptics.enabled = next.haptics;
@@ -216,7 +237,7 @@ class AppState extends ChangeNotifier {
 
   Future<bool> disablePin(String currentPin) async {
     if (settings.pinHash != null && hashPin(currentPin) != settings.pinHash) return false;
-    await updateSettings(settings.copyWith(pinHash: null, pinEnabled: false));
+    await updateSettings(settings.copyWith(pinHash: null, pinEnabled: false, biometricEnabled: false));
     unlocked = true;
     return true;
   }
@@ -732,6 +753,172 @@ class AppState extends ChangeNotifier {
       notifyListeners();
     }
   }
+
+  bool _isDueRecurring(Tx tx, DateTime today) {
+    if (tx.isPaid || tx.amount == 0 || tx.recurrence == Recurrence.none) return false;
+    final repeats = tx.type == TxType.subscription || tx.type == TxType.repetitive || tx.type == TxType.upcoming;
+    if (!repeats) return false;
+    if (tx.endDate != null && dateOnly(tx.date).isAfter(tx.endDate!)) return false;
+    return !dateOnly(tx.date).isAfter(today);
+  }
+
+  /// How many recurring entries are due now and waiting to be posted.
+  int get dueRecurringCount {
+    final today = dateOnly(DateTime.now());
+    return transactions.where((tx) => _isDueRecurring(tx, today)).length;
+  }
+
+  /// Posts every due recurring item automatically (when enabled in settings)
+  /// and returns how many entries were posted. Overdue daily/weekly chains are
+  /// caught up in order, capped to avoid runaway loops on bad data. Pass
+  /// [force] to post even when auto-posting is turned off.
+  Future<int> autoPostDueRecurring({bool force = false}) async {
+    if ((!settings.autoPostRecurring && !force) || !initialized) return 0;
+    _servicesPaused = true;
+    var posted = 0;
+    try {
+      final today = dateOnly(DateTime.now());
+      for (var pass = 0; pass < 60; pass++) {
+        Tx? due;
+        for (final tx in transactions) {
+          if (!_isDueRecurring(tx, today)) continue;
+          if (due == null || tx.date.isBefore(due.date)) due = tx;
+        }
+        if (due == null) break;
+        await togglePaid(due.id);
+        posted++;
+      }
+    } finally {
+      _servicesPaused = false;
+    }
+    if (posted > 0) {
+      _log('update', 'transaction', '', 'Auto-posted $posted recurring item${posted == 1 ? '' : 's'}');
+      notifyListeners();
+    }
+    return posted;
+  }
+
+  // ---------------------------------------------------------------------------
+  // Safe to spend & cash-flow forecast
+  // ---------------------------------------------------------------------------
+
+  bool get hasActiveBudgets {
+    final now = DateTime.now();
+    for (final b in budgets) {
+      if (b.archived) continue;
+      final range = budgetRange(b, now);
+      if (!now.isBefore(range.start) && now.isBefore(range.end)) return true;
+    }
+    return false;
+  }
+
+  /// Total money left across every active budget for its current period.
+  double get budgetRemainingThisPeriod {
+    final now = DateTime.now();
+    var remaining = 0.0;
+    for (final b in budgets) {
+      if (b.archived) continue;
+      final range = budgetRange(b, now);
+      if (now.isBefore(range.start) || !now.isBefore(range.end)) continue;
+      final left = budgetEffectiveAmount(b, now) - budgetSpent(b, now);
+      if (left > 0) remaining += left;
+    }
+    return remaining;
+  }
+
+  int get daysLeftInMonth {
+    final now = DateTime.now();
+    final lastDay = DateTime(now.year, now.month + 1, 0).day;
+    return lastDay - now.day + 1;
+  }
+
+  /// Unpaid bills still due from today through the end of this month, in the
+  /// base currency.
+  double get upcomingUnpaidBeforeMonthEnd {
+    final now = DateTime.now();
+    final today = dateOnly(now);
+    final end = DateTime(now.year, now.month + 1, 1);
+    var total = 0.0;
+    for (final tx in transactions) {
+      if (tx.isPaid || tx.amount >= 0) continue;
+      if (tx.type == TxType.transfer || tx.categoryId == kTransferCategory || tx.categoryId == kBalanceCategory) continue;
+      final day = dateOnly(tx.date);
+      if (day.isBefore(today) || !day.isBefore(end)) continue;
+      final currency = accountById(tx.accountId)?.currency ?? settings.baseCurrency;
+      total += -toBase(tx.amount, currency);
+    }
+    return total;
+  }
+
+  /// What can be spent per remaining day of the month without breaking
+  /// budgets, after reserving for unpaid bills due this month.
+  double get safeToSpendToday {
+    if (!hasActiveBudgets) return 0;
+    return dailySafeToSpend(
+      budgetRemaining: budgetRemainingThisPeriod,
+      upcomingBills: upcomingUnpaidBeforeMonthEnd,
+      daysLeft: daysLeftInMonth,
+    );
+  }
+
+  /// Scheduled outflows/inflows for the next [days] days: unpaid entries plus
+  /// projected occurrences of recurring transactions.
+  List<CashFlowItem> forecastItems(int days) {
+    final now = DateTime.now();
+    final today = dateOnly(now);
+    final end = today.add(Duration(days: days));
+    final items = <CashFlowItem>[];
+    final seen = <String>{};
+
+    String keyFor(Tx tx, DateTime day) =>
+        '${tx.title}|${tx.accountId}|${tx.amount.toStringAsFixed(2)}|${day.year}-${day.month}-${day.day}';
+
+    for (final tx in transactions) {
+      if (tx.isPaid || tx.amount == 0) continue;
+      if (tx.type == TxType.transfer || tx.categoryId == kTransferCategory || tx.categoryId == kBalanceCategory) continue;
+      final day = dateOnly(tx.date);
+      if (day.isBefore(today) || !day.isBefore(end)) continue;
+      if (!seen.add(keyFor(tx, day))) continue;
+      final currency = accountById(tx.accountId)?.currency ?? settings.baseCurrency;
+      items.add(CashFlowItem(date: day, amount: toBase(tx.amount, currency), label: tx.title));
+    }
+
+    for (final tx in transactions) {
+      if (!tx.isPaid || tx.recurrence == Recurrence.none || tx.amount == 0) continue;
+      if (tx.type == TxType.transfer) continue;
+      final repeats = tx.type == TxType.subscription || tx.type == TxType.repetitive || tx.type == TxType.upcoming;
+      if (!repeats) continue;
+      var next = advanceDate(tx.date, tx.recurrence, tx.interval);
+      var guard = 0;
+      while (next.isBefore(today) && guard < 5000) {
+        next = advanceDate(next, tx.recurrence, tx.interval);
+        guard++;
+      }
+      var count = 0;
+      while (next.isBefore(end) && count < 48) {
+        if (tx.endDate != null && next.isAfter(tx.endDate!)) break;
+        final day = dateOnly(next);
+        if (seen.add(keyFor(tx, day))) {
+          final currency = accountById(tx.accountId)?.currency ?? settings.baseCurrency;
+          items.add(CashFlowItem(date: day, amount: toBase(tx.amount, currency), label: tx.title));
+        }
+        next = advanceDate(next, tx.recurrence, tx.interval);
+        count++;
+      }
+    }
+
+    items.sort((a, b) => a.date.compareTo(b.date));
+    return items;
+  }
+
+  /// Balance today followed by the projected balance at the end of each of
+  /// the next [days] days.
+  List<double> forecastBalances(int days) => buildForecastBalances(
+        startingBalance: totalBalanceBase,
+        today: DateTime.now(),
+        days: days,
+        items: forecastItems(days),
+      );
 
   String suggestCategoryId(String title) {
     final query = title.trim().toLowerCase();

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Monee</string>
+    <string name="shortcut_new_transaction">New transaction</string>
+    <string name="shortcut_new_transaction_long">Add a transaction in Monee</string>
+</resources>

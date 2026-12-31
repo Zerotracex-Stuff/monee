@@ -1,21 +1,215 @@
 package com.monee.app
 
+import android.Manifest
 import android.content.Intent
+import android.content.pm.PackageManager
+import android.hardware.biometrics.BiometricManager
+import android.hardware.biometrics.BiometricPrompt
+import android.hardware.fingerprint.FingerprintManager
+import android.app.KeyguardManager
 import android.net.Uri
 import android.os.Build
+import android.os.Bundle
+import android.os.CancellationSignal
 import android.provider.Settings
+import android.view.WindowManager
+import androidx.core.app.NotificationManagerCompat
+import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
+import org.json.JSONObject
 import java.io.File
+import java.util.concurrent.atomic.AtomicBoolean
 
 class MainActivity : FlutterActivity() {
-    private val channelName = "monee/updater"
+    private var quickChannel: MethodChannel? = null
+    private var pendingNotificationPermission: MethodChannel.Result? = null
+
+    companion object {
+        const val ACTION_QUICK_ADD = "com.monee.app.QUICK_ADD"
+        private const val REQUEST_NOTIFICATIONS = 9001
+        private const val QUICK_PREFS = "monee_quick"
+        private const val SECURITY_PREFS = "monee_security"
+        private const val WIDGET_PREFS = "monee_widget"
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        if (getSharedPreferences(SECURITY_PREFS, MODE_PRIVATE).getBoolean("secure", false)) {
+            window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        }
+        if (savedInstanceState == null) handleIncomingIntent(intent)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleIncomingIntent(intent)
+        quickChannel?.invokeMethod("pendingChanged", null)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        quickChannel?.invokeMethod("pendingChanged", null)
+    }
+
+    /** Saves a share-sheet text or launcher-shortcut request for Flutter to consume. */
+    private fun handleIncomingIntent(intent: Intent?) {
+        if (intent == null) return
+        when {
+            intent.action == Intent.ACTION_SEND && intent.type?.startsWith("text/") == true -> {
+                val text = intent.getStringExtra(Intent.EXTRA_TEXT)?.trim().orEmpty()
+                if (text.isNotEmpty()) {
+                    savePendingAction(mapOf("type" to "shared", "text" to text, "ts" to System.currentTimeMillis()))
+                }
+            }
+            intent.action == ACTION_QUICK_ADD -> {
+                savePendingAction(mapOf("type" to "add", "ts" to System.currentTimeMillis()))
+            }
+        }
+    }
+
+    private fun savePendingAction(action: Map<String, Any?>) {
+        val json = JSONObject()
+        for ((key, value) in action) json.put(key, value)
+        getSharedPreferences(QUICK_PREFS, MODE_PRIVATE).edit().putString("pending", json.toString()).apply()
+    }
+
+    private fun takePendingAction(): Map<String, Any?>? {
+        val prefs = getSharedPreferences(QUICK_PREFS, MODE_PRIVATE)
+        val raw = prefs.getString("pending", null) ?: return null
+        prefs.edit().remove("pending").apply()
+        return try {
+            val json = JSONObject(raw)
+            val map = HashMap<String, Any?>()
+            val keys = json.keys()
+            while (keys.hasNext()) {
+                val key = keys.next()
+                map[key] = json.get(key)
+            }
+            map
+        } catch (e: Exception) {
+            null
+        }
+    }
+
+    private fun applySecureScreen(enabled: Boolean) {
+        getSharedPreferences(SECURITY_PREFS, MODE_PRIVATE).edit().putBoolean("secure", enabled).apply()
+        if (enabled) {
+            window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        } else {
+            window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        }
+    }
+
+    private fun canBiometric(): Boolean {
+        return try {
+            when {
+                Build.VERSION.SDK_INT >= Build.VERSION_CODES.R -> {
+                    val manager = getSystemService(BiometricManager::class.java)
+                    manager?.canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_WEAK) ==
+                        BiometricManager.BIOMETRIC_SUCCESS
+                }
+                Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q -> {
+                    val manager = getSystemService(BiometricManager::class.java)
+                    manager?.canAuthenticate() == BiometricManager.BIOMETRIC_SUCCESS
+                }
+                Build.VERSION.SDK_INT >= Build.VERSION_CODES.M -> {
+                    val fingerprint = getSystemService(FingerprintManager::class.java)
+                    val keyguard = getSystemService(KeyguardManager::class.java)
+                    fingerprint != null &&
+                        fingerprint.isHardwareDetected &&
+                        fingerprint.hasEnrolledFingerprints() &&
+                        keyguard != null &&
+                        keyguard.isDeviceSecure
+                }
+                else -> false
+            }
+        } catch (e: Exception) {
+            false
+        }
+    }
+
+    private fun authenticateBiometric(title: String, subtitle: String, result: MethodChannel.Result) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P || !canBiometric()) {
+            result.success(false)
+            return
+        }
+        val replied = AtomicBoolean(false)
+        val reply: (Boolean) -> Unit = { value ->
+            if (replied.compareAndSet(false, true)) result.success(value)
+        }
+        runOnUiThread {
+            try {
+                val executor = ContextCompat.getMainExecutor(this)
+                val prompt = BiometricPrompt.Builder(this)
+                    .setTitle(title)
+                    .setSubtitle(subtitle)
+                    .setNegativeButtonText("Use PIN")
+                    .build()
+                prompt.authenticate(
+                    CancellationSignal(),
+                    executor,
+                    object : BiometricPrompt.AuthenticationCallback() {
+                        override fun onAuthenticationSucceeded(
+                            authenticationResult: BiometricPrompt.AuthenticationResult?
+                        ) {
+                            reply(true)
+                        }
+
+                        override fun onAuthenticationError(errorCode: Int, errString: CharSequence?) {
+                            reply(false)
+                        }
+
+                        override fun onAuthenticationFailed() {
+                            // A single scan did not match; the system prompt stays
+                            // open so the person can try again or choose Use PIN.
+                        }
+                    }
+                )
+            } catch (e: Exception) {
+                reply(false)
+            }
+        }
+    }
+
+    private fun requestNotificationPermission(result: MethodChannel.Result) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+            result.success(NotificationManagerCompat.from(this).areNotificationsEnabled())
+            return
+        }
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) ==
+            PackageManager.PERMISSION_GRANTED
+        ) {
+            result.success(true)
+            return
+        }
+        pendingNotificationPermission?.success(false)
+        pendingNotificationPermission = result
+        requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), REQUEST_NOTIFICATIONS)
+    }
+
+    override fun onRequestPermissionsResult(
+        requestCode: Int,
+        permissions: Array<out String>,
+        grantResults: IntArray
+    ) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == REQUEST_NOTIFICATIONS) {
+            val granted = grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED
+            pendingNotificationPermission?.success(granted)
+            pendingNotificationPermission = null
+        }
+    }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
-        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, channelName)
+        val messenger = flutterEngine.dartExecutor.binaryMessenger
+
+        // In-app APK updater
+        MethodChannel(messenger, "monee/updater")
             .setMethodCallHandler { call, result ->
                 when (call.method) {
                     "installApk" -> {
@@ -62,5 +256,59 @@ class MainActivity : FlutterActivity() {
                     else -> result.notImplemented()
                 }
             }
+
+        // Biometric unlock and recents/screenshot privacy
+        MethodChannel(messenger, "monee/security")
+            .setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "canAuthenticate" -> result.success(canBiometric())
+                    "authenticate" -> {
+                        val title = call.argument<String>("title") ?: "Unlock Monee"
+                        val subtitle = call.argument<String>("subtitle") ?: "Confirm your fingerprint or face"
+                        authenticateBiometric(title, subtitle, result)
+                    }
+                    "setSecureScreen" -> {
+                        applySecureScreen(call.argument<Boolean>("enabled") ?: false)
+                        result.success(null)
+                    }
+                    else -> result.notImplemented()
+                }
+            }
+
+        // Local bill reminders
+        MethodChannel(messenger, "monee/reminders")
+            .setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "requestPermission" -> requestNotificationPermission(result)
+                    "sync" -> {
+                        val reminders = call.argument<List<Map<*, *>>>("reminders") ?: emptyList()
+                        ReminderScheduler.sync(this, reminders)
+                        result.success(null)
+                    }
+                    else -> result.notImplemented()
+                }
+            }
+
+        // Share-to-Monee, launcher shortcut and home-screen widget bridge
+        quickChannel = MethodChannel(messenger, "monee/quick").also { channel ->
+            channel.setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "getPendingAction" -> result.success(takePendingAction())
+                    "updateWidget" -> {
+                        val label = call.argument<String>("label") ?: "Total balance"
+                        val balance = call.argument<String>("balance") ?: "••••"
+                        val subtitle = call.argument<String>("subtitle") ?: ""
+                        getSharedPreferences(WIDGET_PREFS, MODE_PRIVATE).edit()
+                            .putString("label", label)
+                            .putString("balance", balance)
+                            .putString("subtitle", subtitle)
+                            .apply()
+                        MoneeWidgetProvider.updateAll(this)
+                        result.success(null)
+                    }
+                    else -> result.notImplemented()
+                }
+            }
+        }
     }
 }
