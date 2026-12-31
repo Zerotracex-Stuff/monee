@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../data/app_state.dart';
+import '../widgets/recede_route.dart';
 import 'app_theme.dart';
 
 /// Soft, slowly drifting ambient light behind the translucent surfaces.
@@ -191,16 +192,21 @@ class AmbientScaffold extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return AmbientBackground(
-      child: Scaffold(
-        backgroundColor: Colors.transparent,
-        appBar: appBar,
-        body: body,
-        bottomNavigationBar: bottomNavigationBar,
-        floatingActionButton: floatingActionButton,
-        floatingActionButtonLocation: floatingActionButtonLocation,
-        resizeToAvoidBottomInset: resizeToAvoidBottomInset,
-      ),
+    final scaffold = Scaffold(
+      backgroundColor: Colors.transparent,
+      appBar: appBar,
+      body: body,
+      bottomNavigationBar: bottomNavigationBar,
+      floatingActionButton: floatingActionButton,
+      floatingActionButtonLocation: floatingActionButtonLocation,
+      resizeToAvoidBottomInset: resizeToAvoidBottomInset,
     );
+    // Stack sheets sit on plain paper: no ambient light behind the sheet's
+    // own cards, so the form stays quiet and the layers never look nested.
+    if (SheetSurface.of(context)) {
+      final bg = context.isDark ? MoneeColors.bgDark : MoneeColors.bgLight;
+      return ColoredBox(color: bg, child: scaffold);
+    }
+    return AmbientBackground(child: scaffold);
   }
 }

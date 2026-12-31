@@ -585,6 +585,12 @@ class _TransactionEditorScreenState extends State<TransactionEditorScreen> {
     }
   }
 
+  double? get _amountValue {
+    final raw = _amountController.text.replaceAll(',', '').trim();
+    final parsed = double.tryParse(raw);
+    return parsed != null && parsed > 0 ? parsed : null;
+  }
+
   @override
   Widget build(BuildContext context) {
     final state = context.watch<AppState>();
@@ -601,346 +607,417 @@ class _TransactionEditorScreenState extends State<TransactionEditorScreen> {
         _type == TxType.repetitive;
     final showPaid = (_type != TxType.expense && _type != TxType.income && _type != TxType.transfer) || _editing;
     final positive = _type == TxType.income || _type == TxType.debt;
-    final amountColor = positive ? context.colors.primary : context.colors.onSurface;
     final repeatValue = _recurrence == Recurrence.none
         ? 'One time'
         : '${_interval == 1 ? _recurrence.label : 'Every $_interval ${_intervalUnit(_recurrence, _interval)}'}${_endDate == null ? '' : ' · until ${state.formatDate(_endDate!)}'}';
-    final dark = context.isDark;
-    final bg = dark ? MoneeColors.bgDark : MoneeColors.bgLight;
+    final bg = context.isDark ? MoneeColors.bgDark : MoneeColors.bgLight;
+    final canSave = _amountValue != null &&
+        account != null &&
+        (!isTransfer || _editing || (toAccount != null && toAccount.id != account.id));
 
     return RecedeOnPush(
       child: AmbientScaffold(
-      appBar: AppBar(
-        leadingWidth: 64,
-        leading: Padding(
-          padding: const EdgeInsets.only(left: 16),
-          child: Center(
-            child: GlassIconButton(
-              icon: Icons.close_rounded,
-              onTap: () => Navigator.of(context).maybePop(),
+        bottomNavigationBar: Container(
+          padding: EdgeInsets.fromLTRB(20, 10, 20, 12 + context.bottomInset),
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: [
+                bg.withValues(alpha: 0.0),
+                bg.withValues(alpha: 0.94),
+              ],
             ),
           ),
-        ),
-        title: Text(_editing ? 'Edit transaction' : 'New transaction', style: context.texts.titleLarge),
-      ),
-      bottomNavigationBar: Container(
-        padding: EdgeInsets.fromLTRB(20, 10, 20, 12 + context.bottomInset),
-        decoration: BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [
-              bg.withValues(alpha: 0.0),
-              bg.withValues(alpha: 0.92),
-            ],
+          child: GradientButton(
+            label: _editing ? 'Save changes' : 'Save transaction',
+            icon: Icons.check_rounded,
+            loading: _saving,
+            onPressed: canSave ? _save : null,
           ),
         ),
-        child: GradientButton(
-          label: _editing ? 'Save changes' : 'Save transaction',
-          icon: Icons.check_rounded,
-          loading: _saving,
-          onPressed: _save,
-        ),
-      ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
-        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            if (!_editing && state.templates.isNotEmpty) ...[
-              SizedBox(
-                height: 36,
-                child: ListView.separated(
-                  scrollDirection: Axis.horizontal,
-                  itemCount: state.templates.length,
-                  separatorBuilder: (_, __) => const SizedBox(width: 8),
-                  itemBuilder: (context, index) {
-                    final template = state.templates[index];
-                    return ChoicePill(
-                      label: template.name,
-                      icon: iconFor(template.icon),
-                      onTap: () => _applyTemplate(template),
-                      selected: false,
-                      padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
-                    );
-                  },
-                ),
-              ),
-              const SizedBox(height: 12),
-            ],
-
-            // Amount and type, together at the top.
-            GlassCard(
-              radius: Radii.xl,
-              padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Row(
+        body: SafeArea(
+          bottom: false,
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(20, 2, 20, 28),
+            keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 16),
+                  child: Row(
                     children: [
-                      Text(
-                        currencySymbol(currency),
-                        style: context.texts.headlineMedium?.copyWith(
-                          fontFamily: 'Sora',
-                          color: context.colors.onSurfaceVariant,
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              _editing ? 'Edit transaction' : 'New transaction',
+                              style: context.texts.headlineSmall?.copyWith(
+                                fontFamily: 'Sora',
+                                fontSize: 24,
+                                fontWeight: FontWeight.w600,
+                                letterSpacing: -0.4,
+                              ),
+                            ),
+                            const SizedBox(height: 3),
+                            Text(
+                              _editing
+                                  ? 'Adjust the entry and save your changes.'
+                                  : 'Jot it down — you can add more detail anytime.',
+                              style: context.texts.bodySmall,
+                            ),
+                          ],
                         ),
                       ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: TextField(
-                          controller: _amountController,
-                          keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                          inputFormatters: [
-                            FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]')),
-                          ],
-                          style: context.texts.displaySmall?.copyWith(
-                            fontFamily: 'Sora',
-                            fontSize: 36,
-                            fontWeight: FontWeight.w600,
-                            letterSpacing: -0.6,
-                            color: amountColor,
-                          ),
-                          decoration: InputDecoration(
-                            hintText: '0.00',
-                            hintStyle: context.texts.displaySmall?.copyWith(
-                              fontFamily: 'Sora',
-                              fontSize: 36,
-                              fontWeight: FontWeight.w600,
-                              letterSpacing: -0.6,
-                              color: context.colors.onSurfaceVariant.withValues(alpha: 0.35),
-                            ),
-                            filled: false,
-                            isDense: true,
-                            contentPadding: EdgeInsets.zero,
-                            border: InputBorder.none,
-                            enabledBorder: InputBorder.none,
-                            focusedBorder: InputBorder.none,
-                          ),
-                        ),
+                      const SizedBox(width: 12),
+                      GlassIconButton(
+                        icon: Icons.close_rounded,
+                        tooltip: 'Close',
+                        onTap: () => Navigator.of(context).maybePop(),
                       ),
                     ],
                   ),
-                  const SizedBox(height: 12),
-                  _TypeBar(
-                    type: _type,
-                    primary: _primaryTypes,
-                    onPrimary: _onTypeChanged,
-                    onMore: _openTypeSheet,
+                ),
+
+                if (!_editing && state.templates.isNotEmpty) ...[
+                  SizedBox(
+                    height: 36,
+                    child: ListView.separated(
+                      scrollDirection: Axis.horizontal,
+                      clipBehavior: Clip.none,
+                      itemCount: state.templates.length,
+                      separatorBuilder: (_, __) => const SizedBox(width: 8),
+                      itemBuilder: (context, index) {
+                        final template = state.templates[index];
+                        return ChoicePill(
+                          label: template.name,
+                          icon: iconFor(template.icon),
+                          onTap: () => _applyTemplate(template),
+                          selected: false,
+                          padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
+                        );
+                      },
+                    ),
                   ),
+                  const SizedBox(height: 14),
                 ],
-              ),
-            ),
-            const SizedBox(height: 12),
 
-            // Every other field in one quiet ledger card.
-            GlassCard(
-              radius: Radii.xl,
-              padding: const EdgeInsets.fromLTRB(14, 2, 14, 6),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  _InlineInput(
-                    controller: _titleController,
-                    hint: 'Title',
-                    icon: Icons.title_rounded,
-                    textInputAction: TextInputAction.next,
-                    onChanged: (value) {
-                      _onTitleChanged(value);
-                      setState(() {});
-                    },
-                    suffix: _titleController.text.isEmpty
-                        ? null
-                        : IconButton(
-                            onPressed: () => setState(_titleController.clear),
-                            icon: Icon(Icons.close_rounded, size: 17, color: context.colors.onSurfaceVariant),
-                            padding: EdgeInsets.zero,
-                            constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
-                          ),
+                // The amount is the one thing every entry needs, so it gets the
+                // ink card. The type switch lives inside it so the top of the
+                // sheet reads as a single, calm decision.
+                Container(
+                  padding: const EdgeInsets.fromLTRB(18, 16, 18, 12),
+                  decoration: BoxDecoration(
+                    color: MoneeColors.heroInk,
+                    borderRadius: BorderRadius.circular(26),
+                    border: Border.all(color: Colors.white.withValues(alpha: 0.06)),
                   ),
-                  _Hairline(),
-
-                  if (!isTransfer) ...[
-                    Padding(
-                      padding: const EdgeInsets.only(top: 12, bottom: 8),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Row(
                         children: [
-                          Row(
-                            children: [
-                              Icon(Icons.category_rounded, size: 17, color: context.colors.onSurfaceVariant),
-                              const SizedBox(width: 10),
-                              Text('Category', style: context.texts.bodySmall?.copyWith(color: context.colors.onSurfaceVariant)),
-                              const SizedBox(width: 10),
-                              Expanded(
+                          Text(
+                            'AMOUNT',
+                            style: context.texts.labelSmall?.copyWith(
+                              color: MoneeColors.heroInkText.withValues(alpha: 0.52),
+                              fontWeight: FontWeight.w700,
+                              letterSpacing: 1.1,
+                            ),
+                          ),
+                          const Spacer(),
+                          if (account != null)
+                            ConstrainedBox(
+                              constraints: const BoxConstraints(maxWidth: 176),
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                                decoration: BoxDecoration(
+                                  color: Colors.white.withValues(alpha: 0.08),
+                                  borderRadius: BorderRadius.circular(Radii.pill),
+                                ),
                                 child: Text(
-                                  selectedCategory?.name ?? '',
+                                  '${account.name} · ${account.currency}',
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
-                                  textAlign: TextAlign.right,
+                                  style: context.texts.labelSmall?.copyWith(
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w600,
+                                    color: MoneeColors.heroInkText.withValues(alpha: 0.72),
+                                  ),
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
+                      const SizedBox(height: 4),
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.center,
+                        children: [
+                          Padding(
+                            padding: const EdgeInsets.only(top: 4),
+                            child: Text(
+                              currencySymbol(currency),
+                              style: context.texts.headlineMedium?.copyWith(
+                                fontFamily: 'Sora',
+                                fontSize: 26,
+                                fontWeight: FontWeight.w500,
+                                color: MoneeColors.heroInkText.withValues(alpha: 0.55),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: TextField(
+                              controller: _amountController,
+                              keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                              inputFormatters: [
+                                FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]')),
+                              ],
+                              cursorColor: MoneeColors.mint,
+                              onChanged: (_) => setState(() {}),
+                              style: context.texts.displaySmall?.copyWith(
+                                fontFamily: 'Sora',
+                                fontSize: 42,
+                                fontWeight: FontWeight.w600,
+                                letterSpacing: -0.8,
+                                color: positive ? MoneeColors.mint : MoneeColors.heroInkText,
+                              ),
+                              decoration: InputDecoration(
+                                hintText: '0.00',
+                                hintStyle: context.texts.displaySmall?.copyWith(
+                                  fontFamily: 'Sora',
+                                  fontSize: 42,
+                                  fontWeight: FontWeight.w600,
+                                  letterSpacing: -0.8,
+                                  color: MoneeColors.heroInkText.withValues(alpha: 0.22),
+                                ),
+                                filled: false,
+                                isDense: true,
+                                contentPadding: EdgeInsets.zero,
+                                border: InputBorder.none,
+                                enabledBorder: InputBorder.none,
+                                focusedBorder: InputBorder.none,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 10),
+                      _TypeBar(
+                        type: _type,
+                        primary: _primaryTypes,
+                        onPrimary: _onTypeChanged,
+                        onMore: _openTypeSheet,
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 18),
+
+                if (!isTransfer) ...[
+                  Row(
+                    children: [
+                      Icon(Icons.category_rounded, size: 16, color: context.colors.onSurfaceVariant),
+                      const SizedBox(width: 8),
+                      Text(
+                        'Category',
+                        style: context.texts.bodySmall?.copyWith(color: context.colors.onSurfaceVariant),
+                      ),
+                      const Spacer(),
+                      if (selectedCategory != null)
+                        Text(
+                          selectedCategory.name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: context.texts.labelMedium?.copyWith(
+                            color: context.colors.onSurface,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  SizedBox(
+                    height: 68,
+                    child: categories.isEmpty
+                        ? Align(
+                            alignment: Alignment.centerLeft,
+                            child: Text('No categories yet. Add one to get started.', style: context.texts.bodySmall),
+                          )
+                        : ListView.separated(
+                            scrollDirection: Axis.horizontal,
+                            clipBehavior: Clip.none,
+                            itemCount: categories.length + 1,
+                            separatorBuilder: (_, __) => const SizedBox(width: 10),
+                            itemBuilder: (context, index) {
+                              if (index == categories.length) {
+                                return _CategoryChip(
+                                  label: 'Manage',
+                                  icon: Icons.tune_rounded,
+                                  color: context.colors.onSurfaceVariant,
+                                  selected: false,
+                                  onTap: () {
+                                    Navigator.of(context).push(
+                                      RecedePageRoute<void>(builder: (_) => const CategoriesScreen()),
+                                    );
+                                  },
+                                );
+                              }
+                              final category = categories[index];
+                              return _CategoryChip(
+                                label: category.name,
+                                icon: iconFor(category.icon),
+                                color: Color(category.color),
+                                selected: category.id == _categoryId,
+                                onTap: () {
+                                  Haptics.tap();
+                                  setState(() {
+                                    _categoryId = category.id;
+                                    _categoryTouched = true;
+                                  });
+                                },
+                              );
+                            },
+                          ),
+                  ),
+                  const SizedBox(height: 16),
+                ],
+
+                // Everything optional lives in one quiet ledger card.
+                GlassCard(
+                  radius: 24,
+                  padding: const EdgeInsets.fromLTRB(16, 2, 16, 4),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      _InlineInput(
+                        controller: _titleController,
+                        hint: 'Title',
+                        icon: Icons.title_rounded,
+                        textInputAction: TextInputAction.next,
+                        onChanged: (value) {
+                          _onTitleChanged(value);
+                          setState(() {});
+                        },
+                        suffix: _titleController.text.isEmpty
+                            ? null
+                            : IconButton(
+                                onPressed: () => setState(_titleController.clear),
+                                icon: Icon(Icons.close_rounded, size: 17, color: context.colors.onSurfaceVariant),
+                                padding: EdgeInsets.zero,
+                                constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+                              ),
+                      ),
+                      _Hairline(),
+
+                      _DetailRow(
+                        icon: Icons.account_balance_wallet_rounded,
+                        label: isTransfer && !_editing ? 'From account' : 'Account',
+                        value: account == null ? 'Choose account' : '${account.name} · ${account.currency}',
+                        onTap: () => _openAccountSheet(to: false),
+                      ),
+
+                      if (isTransfer && !_editing) ...[
+                        _Hairline(),
+                        _DetailRow(
+                          icon: Icons.swap_horiz_rounded,
+                          label: 'To account',
+                          value: toAccount == null ? 'Choose account' : '${toAccount.name} · ${toAccount.currency}',
+                          onTap: () => _openAccountSheet(to: true),
+                        ),
+                      ],
+
+                      _Hairline(),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 6),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              flex: 3,
+                              child: _TapField(
+                                icon: Icons.event_rounded,
+                                label: state.formatDate(_date),
+                                onTap: _pickDate,
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              flex: 2,
+                              child: _TapField(
+                                icon: Icons.schedule_rounded,
+                                label: state.formatTime(_date),
+                                onTap: _pickTime,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+
+                      if (showRepeat) ...[
+                        _Hairline(),
+                        _DetailRow(
+                          icon: Icons.event_repeat_rounded,
+                          label: 'Repeat',
+                          value: repeatValue,
+                          onTap: _openRepeatSheet,
+                        ),
+                      ],
+
+                      if (showPaid) ...[
+                        _Hairline(),
+                        Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 2),
+                          child: Row(
+                            children: [
+                              Icon(
+                                _isPaid ? Icons.check_circle_outline_rounded : Icons.schedule_rounded,
+                                size: 18,
+                                color: context.colors.onSurfaceVariant,
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Text(
+                                  _isPaid ? 'Paid' : 'Pending',
                                   style: context.texts.labelMedium?.copyWith(
                                     color: context.colors.onSurface,
                                     fontWeight: FontWeight.w600,
                                   ),
                                 ),
                               ),
+                              Switch(
+                                value: _isPaid,
+                                onChanged: (value) {
+                                  Haptics.tap();
+                                  setState(() => _isPaid = value);
+                                },
+                              ),
                             ],
-                          ),
-                          const SizedBox(height: 10),
-                          SizedBox(
-                            height: 58,
-                            child: categories.isEmpty
-                                ? Align(
-                                    alignment: Alignment.centerLeft,
-                                    child: Text('No categories yet. Add one to get started.', style: context.texts.bodySmall),
-                                  )
-                                : ListView.separated(
-                                    scrollDirection: Axis.horizontal,
-                                    clipBehavior: Clip.none,
-                                    itemCount: categories.length + 1,
-                                    separatorBuilder: (_, __) => const SizedBox(width: 8),
-                                    itemBuilder: (context, index) {
-                                      if (index == categories.length) {
-                                        return _CategoryChip(
-                                          label: 'Manage',
-                                          icon: Icons.tune_rounded,
-                                          color: context.colors.onSurfaceVariant,
-                                          selected: false,
-                                          onTap: () {
-                                            Navigator.of(context).push(
-                                              RecedePageRoute<void>(builder: (_) => const CategoriesScreen()),
-                                            );
-                                          },
-                                        );
-                                      }
-                                      final category = categories[index];
-                                      return _CategoryChip(
-                                        label: category.name,
-                                        icon: iconFor(category.icon),
-                                        color: Color(category.color),
-                                        selected: category.id == _categoryId,
-                                        onTap: () {
-                                          Haptics.tap();
-                                          setState(() {
-                                            _categoryId = category.id;
-                                            _categoryTouched = true;
-                                          });
-                                        },
-                                      );
-                                    },
-                                  ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    _Hairline(),
-                  ],
-
-                  _DetailRow(
-                    icon: Icons.account_balance_wallet_rounded,
-                    label: isTransfer && !_editing ? 'From account' : 'Account',
-                    value: account == null ? 'Choose account' : '${account.name} · ${account.currency}',
-                    onTap: () => _openAccountSheet(to: false),
-                  ),
-
-                  if (isTransfer && !_editing) ...[
-                    _Hairline(),
-                    _DetailRow(
-                      icon: Icons.swap_horiz_rounded,
-                      label: 'To account',
-                      value: toAccount == null ? 'Choose account' : '${toAccount.name} · ${toAccount.currency}',
-                      onTap: () => _openAccountSheet(to: true),
-                    ),
-                  ],
-
-                  _Hairline(),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 5),
-                    child: Row(
-                      children: [
-                        Expanded(
-                          flex: 3,
-                          child: _TapField(
-                            icon: Icons.event_rounded,
-                            label: state.formatDate(_date),
-                            onTap: _pickDate,
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          flex: 2,
-                          child: _TapField(
-                            icon: Icons.schedule_rounded,
-                            label: state.formatTime(_date),
-                            onTap: _pickTime,
                           ),
                         ),
                       ],
-                    ),
-                  ),
 
-                  if (showRepeat) ...[
-                    _Hairline(),
-                    _DetailRow(
-                      icon: Icons.event_repeat_rounded,
-                      label: 'Repeat',
-                      value: repeatValue,
-                      onTap: _openRepeatSheet,
-                    ),
-                  ],
-
-                  if (showPaid) ...[
-                    _Hairline(),
-                    Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 2),
-                      child: Row(
-                        children: [
-                          Icon(
-                            _isPaid ? Icons.check_circle_outline_rounded : Icons.schedule_rounded,
-                            size: 18,
-                            color: context.colors.onSurfaceVariant,
-                          ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Text(
-                              _isPaid ? 'Paid' : 'Pending',
-                              style: context.texts.labelMedium?.copyWith(
-                                color: context.colors.onSurface,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                          ),
-                          Switch(
-                            value: _isPaid,
-                            onChanged: (value) {
-                              Haptics.tap();
-                              setState(() => _isPaid = value);
-                            },
-                          ),
-                        ],
+                      _Hairline(),
+                      _InlineInput(
+                        controller: _noteController,
+                        hint: 'Note (optional)',
+                        icon: Icons.notes_rounded,
+                        maxLines: 2,
                       ),
-                    ),
-                  ],
-
-                  _Hairline(),
-                  _InlineInput(
-                    controller: _noteController,
-                    hint: 'Note (optional)',
-                    icon: Icons.notes_rounded,
-                    maxLines: 2,
+                      _Hairline(),
+                      _ReceiptRow(
+                        photoPath: _photoPath,
+                        onPick: _pickImage,
+                        onRemove: () => setState(() => _photoPath = null),
+                      ),
+                    ],
                   ),
-                  _Hairline(),
-                  _ReceiptRow(
-                    photoPath: _photoPath,
-                    onPick: _pickImage,
-                    onRemove: () => setState(() => _photoPath = null),
-                  ),
-                ],
-              ),
+                ),
+              ],
             ),
-          ],
+          ),
         ),
-      ),
       ),
     );
   }
@@ -972,25 +1049,30 @@ class _TypeBar extends StatelessWidget {
       ),
     ];
     return Container(
-      padding: const EdgeInsets.all(3),
+      padding: const EdgeInsets.all(4),
       decoration: BoxDecoration(
-        color: context.mutedSurface,
-        borderRadius: BorderRadius.circular(Radii.md),
-        border: Border.all(color: context.hairline),
+        color: Colors.white.withValues(alpha: 0.07),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.06)),
       ),
       child: Row(
         children: [
           for (final entry in entries)
             Expanded(
-              child: Material(
-                color: entry.selected ? context.colors.primary.withValues(alpha: context.isDark ? 0.20 : 0.12) : Colors.transparent,
-                borderRadius: BorderRadius.circular(Radii.sm),
-                clipBehavior: Clip.antiAlias,
-                child: InkWell(
-                  borderRadius: BorderRadius.circular(Radii.sm),
+              child: Semantics(
+                button: true,
+                selected: entry.selected,
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
                   onTap: entry.onTap,
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 160),
+                    curve: Curves.easeOutCubic,
+                    padding: const EdgeInsets.symmetric(vertical: 9, horizontal: 4),
+                    decoration: BoxDecoration(
+                      color: entry.selected ? MoneeColors.heroInkText : Colors.transparent,
+                      borderRadius: BorderRadius.circular(12),
+                    ),
                     child: Center(
                       child: FittedBox(
                         fit: BoxFit.scaleDown,
@@ -998,9 +1080,11 @@ class _TypeBar extends StatelessWidget {
                           entry.label,
                           maxLines: 1,
                           style: context.texts.labelMedium?.copyWith(
-                            fontSize: 11.5,
-                            fontWeight: entry.selected ? FontWeight.w600 : FontWeight.w500,
-                            color: entry.selected ? context.colors.onSurface : context.colors.onSurfaceVariant,
+                            fontSize: 12,
+                            fontWeight: entry.selected ? FontWeight.w700 : FontWeight.w500,
+                            color: entry.selected
+                                ? MoneeColors.heroInk
+                                : MoneeColors.heroInkText.withValues(alpha: 0.68),
                           ),
                         ),
                       ),
@@ -1157,35 +1241,37 @@ class _CategoryChip extends StatelessWidget {
         onTap: onTap,
         behavior: HitTestBehavior.opaque,
         child: SizedBox(
-          width: 60,
+          width: 64,
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Container(
-                width: 38,
-                height: 38,
+              AnimatedContainer(
+                duration: const Duration(milliseconds: 160),
+                curve: Curves.easeOutCubic,
+                width: 42,
+                height: 42,
                 decoration: BoxDecoration(
-                  color: color.withValues(alpha: selected ? 0.22 : (context.isDark ? 0.10 : 0.08)),
-                  borderRadius: BorderRadius.circular(12),
+                  color: selected ? color : color.withValues(alpha: context.isDark ? 0.14 : 0.11),
+                  borderRadius: BorderRadius.circular(14),
                   border: Border.all(
-                    color: selected ? color.withValues(alpha: 0.9) : Colors.transparent,
-                    width: 1.5,
+                    color: selected ? color : color.withValues(alpha: 0.10),
+                    width: 1,
                   ),
                 ),
-                child: Icon(icon, size: 19, color: color),
+                child: Icon(icon, size: 20, color: selected ? Colors.white : color),
               ),
-              const SizedBox(height: 5),
+              const SizedBox(height: 6),
               Text(
                 label,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 textAlign: TextAlign.center,
                 style: context.texts.labelSmall?.copyWith(
-                  fontSize: 10,
+                  fontSize: 10.5,
                   height: 1.15,
                   letterSpacing: 0,
                   color: selected ? context.colors.onSurface : context.colors.onSurfaceVariant,
-                  fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+                  fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
                 ),
               ),
             ],
@@ -1374,11 +1460,11 @@ class _TapField extends StatelessWidget {
           onTap();
         },
         child: Container(
-          height: 42,
-          padding: const EdgeInsets.symmetric(horizontal: 10),
+          height: 44,
+          padding: const EdgeInsets.symmetric(horizontal: 12),
           decoration: BoxDecoration(
-            color: context.isDark ? Colors.white.withValues(alpha: 0.055) : Colors.white.withValues(alpha: 0.8),
-            borderRadius: BorderRadius.circular(Radii.sm),
+            color: context.mutedSurface,
+            borderRadius: BorderRadius.circular(12),
             border: Border.all(color: context.hairline),
           ),
           child: Row(

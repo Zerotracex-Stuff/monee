@@ -6,6 +6,7 @@ import '../data/currency.dart';
 import '../data/models.dart';
 import '../theme/ambient_background.dart';
 import '../theme/app_theme.dart';
+import '../widgets/recede_route.dart';
 import '../widgets/ui.dart';
 
 class AccountsScreen extends StatelessWidget {
@@ -101,7 +102,13 @@ class AccountsScreen extends StatelessWidget {
         leadingWidth: 64,
         leading: Padding(
           padding: const EdgeInsets.only(left: 16),
-          child: Center(child: GlassIconButton(icon: Icons.arrow_back_rounded, onTap: () => Navigator.of(context).maybePop())),
+          child: Center(
+            child: GlassIconButton(
+              icon: SheetSurface.of(context) ? Icons.close_rounded : Icons.arrow_back_rounded,
+              tooltip: SheetSurface.of(context) ? 'Close' : 'Back',
+              onTap: () => Navigator.of(context).maybePop(),
+            ),
+          ),
         ),
         title: Text('Accounts', style: context.texts.titleLarge),
         actions: [
