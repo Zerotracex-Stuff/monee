@@ -634,7 +634,7 @@ class _BudgetDetailScreenState extends State<BudgetDetailScreen> {
                       onTap: () {
                         Haptics.tap();
                         Navigator.of(context).push(
-                          RecedePageRoute<void>(builder: (_) => TransactionDetailScreen(txId: transactions[i].id)),
+                          RecedePageRoute<void>(stack: true, builder: (_) => TransactionDetailScreen(txId: transactions[i].id)),
                         );
                       },
                     ),

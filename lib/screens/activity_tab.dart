@@ -543,6 +543,7 @@ class _ActivityTabState extends State<ActivityTab> {
                                   Haptics.tap();
                                   Navigator.of(context).push(
                                     RecedePageRoute<void>(
+                                      stack: true,
                                       builder: (_) => TransactionDetailScreen(txId: group.items[i].id),
                                     ),
                                   );

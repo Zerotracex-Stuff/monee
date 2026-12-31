@@ -8,6 +8,7 @@ import '../widgets/charts.dart';
 import '../widgets/recede_route.dart';
 import '../widgets/transaction_tile.dart';
 import '../widgets/ui.dart';
+import 'accounts_screen.dart';
 import 'budget_detail.dart';
 import 'goals_screen.dart';
 import 'transaction_detail.dart';
@@ -244,12 +245,26 @@ class HomeTab extends StatelessWidget {
               Row(
                 children: [
                   Expanded(
-                    child: _HeroStat(label: 'Income', amount: income),
+                    child: _HeroStat(
+                      label: 'Income',
+                      amount: income,
+                      onTap: () {
+                        Haptics.tap();
+                        onOpenTab?.call(3);
+                      },
+                    ),
                   ),
                   Container(width: 1, height: 36, color: Colors.white.withValues(alpha: 0.10)),
                   const SizedBox(width: 16),
                   Expanded(
-                    child: _HeroStat(label: 'Expenses', amount: expense),
+                    child: _HeroStat(
+                      label: 'Expenses',
+                      amount: expense,
+                      onTap: () {
+                        Haptics.tap();
+                        onOpenTab?.call(3);
+                      },
+                    ),
                   ),
                 ],
               ),
@@ -265,6 +280,10 @@ class HomeTab extends StatelessWidget {
             Expanded(
               child: _FigureCard(
                 label: 'Net this month',
+                onTap: () {
+                  Haptics.tap();
+                  onOpenTab?.call(3);
+                },
                 child: FittedBox(
                   fit: BoxFit.scaleDown,
                   alignment: Alignment.centerLeft,
@@ -286,6 +305,12 @@ class HomeTab extends StatelessWidget {
             Expanded(
               child: _FigureCard(
                 label: 'Accounts',
+                onTap: () {
+                  Haptics.tap();
+                  Navigator.of(context).push(
+                    RecedePageRoute<void>(stack: true, builder: (_) => const AccountsScreen()),
+                  );
+                },
                 child: Text(
                   '${state.accounts.where((a) => !a.archived).length}',
                   maxLines: 1,
@@ -448,6 +473,10 @@ class HomeTab extends StatelessWidget {
           GlassCard(
             radius: Radii.lg,
             padding: const EdgeInsets.all(20),
+            onTap: () {
+              Haptics.tap();
+              onOpenTab?.call(3);
+            },
             child: topCategories.isEmpty
                 ? Text('No spending this month yet', style: context.texts.bodyMedium)
                 : Column(
@@ -601,7 +630,7 @@ class HomeTab extends StatelessWidget {
                     onTap: () {
                       Haptics.tap();
                       Navigator.of(context).push(
-                        RecedePageRoute<void>(builder: (_) => TransactionDetailScreen(txId: unpaid[i].id)),
+                        RecedePageRoute<void>(stack: true, builder: (_) => TransactionDetailScreen(txId: unpaid[i].id)),
                       );
                     },
                   ),
@@ -649,7 +678,7 @@ class HomeTab extends StatelessWidget {
                     onTap: () {
                       Haptics.tap();
                       Navigator.of(context).push(
-                        RecedePageRoute<void>(builder: (_) => TransactionDetailScreen(txId: recent[i].id)),
+                        RecedePageRoute<void>(stack: true, builder: (_) => TransactionDetailScreen(txId: recent[i].id)),
                       );
                     },
                   ),
@@ -670,12 +699,16 @@ class HomeTab extends StatelessWidget {
 class _HeroStat extends StatelessWidget {
   final String label;
   final double amount;
+  final VoidCallback? onTap;
 
-  const _HeroStat({required this.label, required this.amount});
+  const _HeroStat({required this.label, required this.amount, this.onTap});
 
   @override
   Widget build(BuildContext context) {
-    return Column(
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: onTap,
+      child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
@@ -702,6 +735,7 @@ class _HeroStat extends StatelessWidget {
           ),
         ),
       ],
+      ),
     );
   }
 }
@@ -710,14 +744,16 @@ class _FigureCard extends StatelessWidget {
   final String label;
   final Widget child;
   final String caption;
+  final VoidCallback? onTap;
 
-  const _FigureCard({required this.label, required this.child, required this.caption});
+  const _FigureCard({required this.label, required this.child, required this.caption, this.onTap});
 
   @override
   Widget build(BuildContext context) {
     return GlassCard(
       radius: Radii.lg,
       padding: const EdgeInsets.all(16),
+      onTap: onTap,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [

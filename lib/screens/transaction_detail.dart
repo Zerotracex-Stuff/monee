@@ -167,14 +167,15 @@ class _TransactionDetailScreenState extends State<TransactionDetailScreen> {
     final state = context.watch<AppState>();
     final tx = state.txById(widget.txId);
     final accent = Color(state.settings.accent);
-    return AmbientScaffold(
+    return RecedeOnPush(
+      child: AmbientScaffold(
       appBar: AppBar(
         leadingWidth: 64,
         leading: Padding(
           padding: const EdgeInsets.only(left: 16),
           child: Center(
             child: GlassIconButton(
-              icon: Icons.arrow_back_rounded,
+              icon: Icons.close_rounded,
               onTap: () => Navigator.of(context).maybePop(),
             ),
           ),
@@ -364,6 +365,7 @@ class _TransactionDetailScreenState extends State<TransactionDetailScreen> {
                 ],
               ),
             ),
+      ),
     );
   }
 }

@@ -590,7 +590,7 @@ class GoalDetailScreen extends StatelessWidget {
                       onTap: () {
                         Haptics.tap();
                         Navigator.of(context).push(
-                          RecedePageRoute<void>(builder: (_) => TransactionDetailScreen(txId: entries[i].id)),
+                          RecedePageRoute<void>(stack: true, builder: (_) => TransactionDetailScreen(txId: entries[i].id)),
                         );
                       },
                     ),

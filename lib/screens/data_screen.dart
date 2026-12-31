@@ -304,7 +304,7 @@ class _DataScreenState extends State<DataScreen> {
                       onTap: () {
                         Haptics.tap();
                         Navigator.of(context).push(
-                          RecedePageRoute<void>(builder: (_) => TransactionDetailScreen(txId: upcoming[i].id)),
+                          RecedePageRoute<void>(stack: true, builder: (_) => TransactionDetailScreen(txId: upcoming[i].id)),
                         );
                       },
                     ),

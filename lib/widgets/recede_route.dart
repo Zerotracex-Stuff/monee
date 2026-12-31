@@ -5,9 +5,10 @@ import 'package:flutter/material.dart';
 /// the main shell so the transaction list visibly pushes back as a detail page
 /// opens.
 class RecedePageRoute<T> extends PageRouteBuilder<T> {
-  /// When [stack] is true the incoming page becomes a rounded card inset from
-  /// the top edge, so the receding page underneath stays visible around it —
-  /// the stacked-card effect used when adding a transaction.
+  /// When [stack] is true the route is presented as a floating, closable
+  /// sheet: a rounded card inset from every edge with a drag handle, a dimmed
+  /// tap-to-close barrier and swipe-down-to-close, while the route underneath
+  /// recedes via [RecedeOnPush].
   final bool stack;
 
   RecedePageRoute({
@@ -16,8 +17,8 @@ class RecedePageRoute<T> extends PageRouteBuilder<T> {
     super.settings,
   }) : super(
           opaque: false,
-          barrierColor: Colors.black.withValues(alpha: 0.20),
-          barrierDismissible: false,
+          barrierColor: Colors.black.withValues(alpha: stack ? 0.34 : 0.20),
+          barrierDismissible: stack,
           transitionDuration: const Duration(milliseconds: 480),
           reverseTransitionDuration: const Duration(milliseconds: 380),
           pageBuilder: (context, animation, secondaryAnimation) => builder(context),
@@ -51,14 +52,7 @@ class RecedePageRoute<T> extends PageRouteBuilder<T> {
             );
             Widget content = child;
             if (stack) {
-              final topInset = MediaQuery.paddingOf(context).top;
-              content = Padding(
-                padding: EdgeInsets.only(top: topInset > 0 ? 10 : 12),
-                child: ClipRRect(
-                  borderRadius: const BorderRadius.vertical(top: Radius.circular(30)),
-                  child: child,
-                ),
-              );
+              content = _buildFloatingCard(context, child);
             }
             return FadeTransition(
               opacity: fade,
@@ -69,6 +63,128 @@ class RecedePageRoute<T> extends PageRouteBuilder<T> {
             );
           },
         );
+
+  static Widget _buildFloatingCard(BuildContext context, Widget child) {
+    final media = MediaQuery.of(context);
+    final scheme = Theme.of(context).colorScheme;
+    final radius = BorderRadius.circular(30);
+    final card = DecoratedBox(
+      decoration: BoxDecoration(
+        borderRadius: radius,
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.30),
+            blurRadius: 32,
+            offset: const Offset(0, 14),
+          ),
+        ],
+      ),
+      child: ClipRRect(
+        borderRadius: radius,
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            child,
+            Positioned(
+              top: 8,
+              left: 0,
+              right: 0,
+              child: IgnorePointer(
+                child: Center(
+                  child: Container(
+                    width: 38,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: scheme.onSurfaceVariant.withValues(alpha: 0.34),
+                      borderRadius: BorderRadius.circular(99),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+    return Padding(
+      padding: EdgeInsets.fromLTRB(
+        10 + media.padding.left,
+        media.padding.top + 26,
+        10 + media.padding.right,
+        media.padding.bottom + 10,
+      ),
+      child: MediaQuery.removePadding(
+        context: context,
+        removeTop: true,
+        removeBottom: true,
+        removeLeft: true,
+        removeRight: true,
+        child: _FloatingSheetFrame(child: card),
+      ),
+    );
+  }
+}
+
+/// Lets a floating sheet be dragged down to close. Drags on the sheet's
+/// header (and anywhere that is not a scrollable) move the card with the
+/// finger; passing a threshold or flicking down pops the route.
+class _FloatingSheetFrame extends StatefulWidget {
+  final Widget child;
+  const _FloatingSheetFrame({required this.child});
+
+  @override
+  State<_FloatingSheetFrame> createState() => _FloatingSheetFrameState();
+}
+
+class _FloatingSheetFrameState extends State<_FloatingSheetFrame> {
+  double _drag = 0;
+  bool _dragging = false;
+
+  void _onDragUpdate(DragUpdateDetails details) {
+    setState(() {
+      _dragging = true;
+      _drag = (_drag + details.delta.dy).clamp(0.0, 280.0);
+    });
+  }
+
+  void _onDragEnd(DragEndDetails details) {
+    final velocity = details.primaryVelocity ?? 0;
+    if (_drag > 96 || velocity > 700) {
+      // Keep the dragged offset while the route animates away so the card
+      // continues from the user's finger instead of jumping back up first.
+      Navigator.of(context).maybePop();
+      return;
+    }
+    setState(() {
+      _dragging = false;
+      _drag = 0;
+    });
+  }
+
+  void _onDragCancel() {
+    if (_drag == 0 && !_dragging) return;
+    setState(() {
+      _dragging = false;
+      _drag = 0;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final height = MediaQuery.sizeOf(context).height;
+    return GestureDetector(
+      behavior: HitTestBehavior.translucent,
+      onVerticalDragUpdate: _onDragUpdate,
+      onVerticalDragEnd: _onDragEnd,
+      onVerticalDragCancel: _onDragCancel,
+      child: AnimatedSlide(
+        offset: Offset(0, _drag / height),
+        duration: _dragging ? Duration.zero : const Duration(milliseconds: 220),
+        curve: Curves.easeOutCubic,
+        child: widget.child,
+      ),
+    );
+  }
 }
 
 /// Wraps a route's content so it scales back and dims whenever another route
