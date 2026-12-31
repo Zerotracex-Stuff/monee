@@ -22,20 +22,31 @@ class RecedePageRoute<T> extends PageRouteBuilder<T> {
           reverseTransitionDuration: const Duration(milliseconds: 380),
           pageBuilder: (context, animation, secondaryAnimation) => builder(context),
           transitionsBuilder: (context, animation, secondaryAnimation, child) {
-            final curved = CurvedAnimation(
-              parent: animation,
-              curve: Curves.easeOutCubic,
-              reverseCurve: Curves.easeInCubic,
-            );
-            final slide = Tween<Offset>(
-              begin: Offset(0, stack ? 0.055 : 0.075),
-              end: Offset.zero,
-            ).animate(curved);
-            final scale = Tween<double>(begin: 0.965, end: 1.0).animate(curved);
-            final fade = Tween<double>(begin: 0.0, end: 1.0).animate(
-              CurvedAnimation(
-                parent: animation,
-                curve: const Interval(0.0, 0.55, curve: Curves.easeOut),
+            // Pushing and popping use different motion so both directions feel
+            // natural. On push the new page rises slightly, scales up and fades
+            // in. On pop the outgoing page keeps its full size (no shrinking),
+            // glides down a little and dissolves while the page underneath
+            // recedes back into place.
+            final isReverse = animation.status == AnimationStatus.reverse;
+            final curve = isReverse ? Curves.easeInOutCubic : Curves.easeOutCubic;
+            final slide = animation
+                .drive(CurveTween(curve: curve))
+                .drive(Tween<Offset>(
+                  begin: Offset(0, isReverse ? 0.10 : (stack ? 0.055 : 0.075)),
+                  end: Offset.zero,
+                ));
+            final scale = isReverse
+                ? const AlwaysStoppedAnimation<double>(1.0)
+                : animation
+                    .drive(CurveTween(curve: curve))
+                    .drive(Tween<double>(begin: 0.965, end: 1.0));
+            final fade = animation.drive(
+              CurveTween(
+                curve: Interval(
+                  0.0,
+                  isReverse ? 0.72 : 0.55,
+                  curve: Curves.easeOut,
+                ),
               ),
             );
             Widget content = child;
@@ -75,7 +86,12 @@ class RecedeOnPush extends StatelessWidget {
       animation: animation,
       child: child,
       builder: (context, wrapped) {
-        final t = Curves.easeOutCubic.transform(animation.value.clamp(0.0, 1.0));
+        final v = animation.value.clamp(0.0, 1.0);
+        // Ease out when receding on push, ease in-out when returning on pop so
+        // the page underneath expands back evenly instead of snapping late.
+        final t = animation.status == AnimationStatus.reverse
+            ? Curves.easeInOutCubic.transform(v)
+            : Curves.easeOutCubic.transform(v);
         return Transform.scale(
           scale: 1 - 0.055 * t,
           child: ClipRRect(
