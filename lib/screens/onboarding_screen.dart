@@ -269,11 +269,15 @@ class _BalancePreview extends StatelessWidget {
                   children: [
                     const Icon(Icons.trending_up_rounded, color: Color(0xFF7EE6CC), size: 16),
                     const SizedBox(width: 6),
-                    const Text(
-                      'Spending 8% lower than last month',
-                      style: TextStyle(color: Color(0xFF7EE6CC), fontSize: 12, fontWeight: FontWeight.w500),
+                    const Expanded(
+                      child: Text(
+                        'Spending 8% lower than last month',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(color: Color(0xFF7EE6CC), fontSize: 12, fontWeight: FontWeight.w500),
+                      ),
                     ),
-                    const Spacer(),
+                    const SizedBox(width: 8),
                     Text('USD', style: TextStyle(color: Colors.white.withValues(alpha: 0.5), fontSize: 12, fontWeight: FontWeight.w500)),
                   ],
                 ),
@@ -495,12 +499,24 @@ class _InsightPreview extends StatelessWidget {
                   child: Icon(Icons.receipt_long_outlined, color: context.colors.onSurfaceVariant, size: 22),
                 ),
                 const SizedBox(width: 10),
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text('Receipt attached', style: context.texts.labelMedium?.copyWith(color: context.colors.onSurface)),
-                    Text('Tap to open the photo', style: context.texts.bodySmall?.copyWith(fontSize: 11)),
-                  ],
+                Flexible(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Receipt attached',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: context.texts.labelMedium?.copyWith(color: context.colors.onSurface),
+                      ),
+                      Text(
+                        'Tap to open the photo',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: context.texts.bodySmall?.copyWith(fontSize: 11),
+                      ),
+                    ],
+                  ),
                 ),
               ],
             ),
@@ -516,7 +532,14 @@ class _InsightPreview extends StatelessWidget {
               children: [
                 const Icon(Icons.trending_up_rounded, color: MoneeColors.coral, size: 16),
                 const SizedBox(width: 7),
-                Text('Dining is up 18% vs last month', style: context.texts.labelMedium?.copyWith(color: context.colors.onSurface)),
+                Flexible(
+                  child: Text(
+                    'Dining is up 18% vs last month',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: context.texts.labelMedium?.copyWith(color: context.colors.onSurface),
+                  ),
+                ),
               ],
             ),
           ),
