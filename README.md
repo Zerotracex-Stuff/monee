@@ -1,6 +1,6 @@
 # Monee
 
-Monee is an offline-first, glass-styled personal finance app built in Flutter — a ground-up remaster of the open-source Cashew budgeting app with a new design language and extra tools.
+Monee is an offline-first personal finance app built in Flutter — a ground-up remaster of the open-source Cashew budgeting app, set in a quiet ink-on-paper design language with extra tools.
 
 ## Features
 
@@ -13,7 +13,8 @@ Monee is an offline-first, glass-styled personal finance app built in Flutter �
 - **Money tools** — currency converter with live rate refresh, loan/EMI calculator, compound interest and a bill splitter.
 - **Data** — JSON backup/restore, CSV export and import, upcoming/recurring timeline and an activity log.
 - **Privacy** — everything lives in local SQLite; PIN lock and "hide amounts" mode included.
-- **Design** — layered glass cards, drifting ambient light, a floating dock with a spring pill, shared-element receipt transitions, rolling numbers, receding stack pages and haptics throughout.
+- **Design** — a warm neutral ramp with one mint accent, Sora figures on Manrope text, a single deep-ink balance card, flat hairline cards, shared-element receipt transitions, receding stack pages and haptics throughout.
+- **Performance** — no blur layers or looping animations: static background, flat surfaces, tabular-figure text, lazily built activity list, and tabs that stay alive without rebuilding each other.
 
 ## Build & release
 
