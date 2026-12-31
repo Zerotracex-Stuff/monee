@@ -1,23 +1,94 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../data/app_state.dart';
 import 'app_theme.dart';
 
-/// The quiet surface the whole app sits on.
+/// Soft, slowly drifting ambient light behind the translucent surfaces.
 ///
-/// Previously this was a 26-second looping blob animation repainted on every
-/// frame, which kept the GPU busy under every scrolling list. The background is
-/// now static: one tinted neutral ramp, with an optional soft paper falloff
-/// when the ambient setting is on. Nothing here triggers a repaint.
-class AmbientBackground extends StatelessWidget {
+/// The first version repainted a full-screen [CustomPaint] at 60fps forever,
+/// which was one of the main lag sources. This version keeps the same look but:
+///  - repaints only its own [RepaintBoundary] layer, never the content above;
+///  - caps itself at ~12fps (the drift is slow, so this is visually identical);
+///  - stops entirely when the ambient setting is off, when the app is in the
+///    background, or when [TickerMode] is disabled.
+class AmbientBackground extends StatefulWidget {
   final Widget child;
   const AmbientBackground({super.key, required this.child});
+
+  @override
+  State<AmbientBackground> createState() => _AmbientBackgroundState();
+}
+
+class _AmbientBackgroundState extends State<AmbientBackground>
+    with SingleTickerProviderStateMixin, WidgetsBindingObserver {
+  static const _frameStep = Duration(milliseconds: 80); // ~12.5 fps
+
+  late final AnimationController _controller;
+  Duration _lastFrame = Duration.zero;
+  double _t = 0;
+  bool _appActive = true;
+  bool _ambientOn = true;
+  bool _tickerOn = true;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _controller = AnimationController(
+      vsync: this,
+      duration: const Duration(seconds: 34),
+    )..addListener(_onTick);
+  }
+
+  void _sync() {
+    final run = _ambientOn && _tickerOn && _appActive;
+    if (run && !_controller.isAnimating) {
+      _lastFrame = Duration.zero;
+      _controller.repeat();
+    } else if (!run && _controller.isAnimating) {
+      _controller.stop();
+    }
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _ambientOn = context.select<AppState, bool>((s) => s.settings.ambient);
+    _tickerOn = TickerMode.of(context);
+    _sync();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    _appActive = state == AppLifecycleState.resumed;
+    _sync();
+  }
+
+  void _onTick() {
+    final elapsed = _controller.lastElapsedDuration;
+    if (elapsed == null) return;
+    if (_lastFrame != Duration.zero && elapsed - _lastFrame < _frameStep) return;
+    _lastFrame = elapsed;
+    _t = _controller.value;
+    if (mounted) setState(() {});
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _controller.removeListener(_onTick);
+    _controller.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
     final dark = context.isDark;
     final ambientOn = context.select<AppState, bool>((s) => s.settings.ambient);
+    final accent = context.select<AppState, int>((s) => s.settings.accent);
     final base = dark ? MoneeColors.bgDark : MoneeColors.bgLight;
     return ColoredBox(
       color: base,
@@ -26,27 +97,78 @@ class AmbientBackground extends StatelessWidget {
         children: [
           if (ambientOn)
             RepaintBoundary(
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                    colors: dark
-                        ? const [Color(0xFF15181B), Color(0xFF0F1113), Color(0xFF0D0F11)]
-                        : const [Color(0xFFF8F7F3), Color(0xFFF5F4F0), Color(0xFFF1EFEA)],
-                    stops: const [0.0, 0.55, 1.0],
-                  ),
+              child: CustomPaint(
+                painter: _AmbientPainter(
+                  t: _controller.isAnimating ? _t : 0.0,
+                  dark: dark,
+                  accent: Color(accent),
                 ),
+                size: Size.infinite,
               ),
             ),
-          child,
+          widget.child,
         ],
       ),
     );
   }
 }
 
-/// Scaffold that sits on the shared background.
+class _AmbientPainter extends CustomPainter {
+  final double t;
+  final bool dark;
+  final Color accent;
+
+  _AmbientPainter({required this.t, required this.dark, required this.accent});
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final w = size.width;
+    final h = size.height;
+    final span = math.max(w, h);
+    final angle = t * math.pi * 2;
+    final accentHsl = HSLColor.fromColor(accent);
+    final secondary = accentHsl
+        .withHue((accentHsl.hue + 48) % 360)
+        .withSaturation((accentHsl.saturation * 0.75).clamp(0.0, 1.0))
+        .withLightness(0.62)
+        .toColor();
+
+    // Soft neutral paper light in the upper corner, then the accent blooms.
+    _blob(
+      canvas,
+      Offset(w * (0.18 + 0.10 * math.sin(angle)), h * (0.16 + 0.05 * math.cos(angle * 0.8))),
+      span * 0.52,
+      accent.withValues(alpha: dark ? 0.30 : 0.24),
+    );
+    _blob(
+      canvas,
+      Offset(w * (0.88 + 0.09 * math.cos(angle * 0.9)), h * (0.32 + 0.07 * math.sin(angle * 1.1))),
+      span * 0.46,
+      secondary.withValues(alpha: dark ? 0.24 : 0.20),
+    );
+    _blob(
+      canvas,
+      Offset(w * (0.40 + 0.12 * math.cos(angle * 0.7 + 1.4)), h * (0.82 + 0.05 * math.sin(angle * 0.9 + 0.6))),
+      span * 0.50,
+      const Color(0xFF9FB6D9).withValues(alpha: dark ? 0.14 : 0.18),
+    );
+  }
+
+  void _blob(Canvas canvas, Offset center, double radius, Color color) {
+    final paint = Paint()
+      ..shader = RadialGradient(
+        colors: [color, color.withValues(alpha: 0.0)],
+        stops: const [0.0, 1.0],
+      ).createShader(Rect.fromCircle(center: center, radius: radius));
+    canvas.drawCircle(center, radius, paint);
+  }
+
+  @override
+  bool shouldRepaint(covariant _AmbientPainter oldDelegate) =>
+      oldDelegate.t != t || oldDelegate.dark != dark || oldDelegate.accent != accent;
+}
+
+/// Scaffold that sits on top of the shared background.
 class AmbientScaffold extends StatelessWidget {
   final Widget body;
   final PreferredSizeWidget? appBar;

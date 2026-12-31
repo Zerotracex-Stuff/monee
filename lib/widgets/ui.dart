@@ -1,3 +1,5 @@
+import 'dart:ui' show ImageFilter;
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -266,16 +268,30 @@ class GlassCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final glassOn = useGlass && context.select<AppState, bool>((s) => s.settings.glass);
+    final dark = context.isDark;
     final borderRadius = BorderRadius.circular(radius);
-    final effectiveBorder = border ?? Border.all(color: borderColor ?? context.hairline, width: 1);
+    // Glass here is a translucent neutral fill over the ambient light, not a
+    // per-card backdrop blur (which cost a full-screen readback per card).
+    final translucent = glassOn && gradient == null && color == null;
+    final effectiveGradient = gradient ?? (translucent ? MoneeColors.glassGradient(context) : null);
+    final effectiveColor = gradient == null && !translucent ? (color ?? context.softSurface) : null;
+    final effectiveBorder = border ??
+        Border.all(
+          color: borderColor ??
+              (translucent
+                  ? (dark ? Colors.white.withValues(alpha: 0.10) : Colors.white.withValues(alpha: 0.85))
+                  : context.hairline),
+          width: 1,
+        );
 
     Widget content = Container(
       width: width,
       height: height,
       padding: padding,
       decoration: BoxDecoration(
-        color: gradient == null ? (color ?? context.softSurface) : null,
-        gradient: gradient,
+        color: effectiveColor,
+        gradient: effectiveGradient,
         borderRadius: borderRadius,
         border: effectiveBorder,
         boxShadow: boxShadow,
@@ -328,8 +344,13 @@ class GlassIconButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final glassOn = glass && context.select<AppState, bool>((s) => s.settings.glass);
+    final fill = background ??
+        (glassOn
+            ? (context.isDark ? Colors.white.withValues(alpha: 0.08) : Colors.white.withValues(alpha: 0.72))
+            : context.softSurface);
     return Material(
-      color: background ?? context.softSurface,
+      color: fill,
       shape: CircleBorder(side: context.cardBorder),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
@@ -832,38 +853,53 @@ Future<T?> showGlassSheet<T>(
     backgroundColor: Colors.transparent,
     barrierColor: Colors.black.withValues(alpha: 0.58),
     builder: (sheetContext) {
+      final glassOn = sheetContext.select<AppState, bool>((s) => s.settings.glass);
       final maxHeight = MediaQuery.sizeOf(sheetContext).height * 0.92;
       final bottomInset = MediaQuery.viewInsetsOf(sheetContext).bottom;
+      final dark = sheetContext.isDark;
+      const radius = BorderRadius.vertical(top: Radius.circular(Radii.xl));
+      final panel = Container(
+        constraints: BoxConstraints(maxHeight: maxHeight),
+        decoration: BoxDecoration(
+          color: glassOn
+              ? (dark ? const Color(0xE6171A1D) : const Color(0xE8FFFFFF))
+              : sheetContext.colors.surface,
+          borderRadius: radius,
+          border: Border.all(color: sheetContext.hairline),
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const SizedBox(height: 10),
+            Container(
+              width: 36,
+              height: 4,
+              decoration: BoxDecoration(
+                color: sheetContext.colors.onSurfaceVariant.withValues(alpha: 0.35),
+                borderRadius: BorderRadius.circular(Radii.pill),
+              ),
+            ),
+            Flexible(
+              child: SingleChildScrollView(
+                padding: EdgeInsets.fromLTRB(24, 20, 24, 24 + MediaQuery.paddingOf(sheetContext).bottom),
+                child: Builder(builder: builder),
+              ),
+            ),
+          ],
+        ),
+      );
       return Padding(
         padding: EdgeInsets.only(bottom: bottomInset),
-        child: Container(
-          constraints: BoxConstraints(maxHeight: maxHeight),
-          decoration: BoxDecoration(
-            color: sheetContext.colors.surface,
-            borderRadius: const BorderRadius.vertical(top: Radius.circular(Radii.xl)),
-            border: Border.all(color: sheetContext.hairline),
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const SizedBox(height: 10),
-              Container(
-                width: 36,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: sheetContext.colors.onSurfaceVariant.withValues(alpha: 0.35),
-                  borderRadius: BorderRadius.circular(Radii.pill),
+        // A single blur layer for the open sheet — never inside scrolling content.
+        child: glassOn
+            ? ClipRRect(
+                borderRadius: radius,
+                child: BackdropFilter(
+                  filter: ImageFilter.blur(sigmaX: 24, sigmaY: 24),
+                  child: panel,
                 ),
-              ),
-              Flexible(
-                child: SingleChildScrollView(
-                  padding: EdgeInsets.fromLTRB(24, 20, 24, 24 + MediaQuery.paddingOf(sheetContext).bottom),
-                  child: Builder(builder: builder),
-                ),
-              ),
-            ],
-          ),
-        ),
+              )
+            : panel,
       );
     },
   );

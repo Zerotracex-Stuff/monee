@@ -162,26 +162,44 @@ class AppState extends ChangeNotifier {
   // Formatting & currency
   // ---------------------------------------------------------------------------
 
-  String formatDate(DateTime date) => DateFormat(settings.dateFormat).format(date);
+  // Building an intl formatter parses a pattern and allocates symbol tables,
+  // which is far too slow to repeat for every amount on every list row. All
+  // formatters are built once per pattern/currency and reused.
+  static final Map<String, DateFormat> _dateFormats = {};
+  static final Map<String, NumberFormat> _moneyFormats = {};
+  static final Map<String, NumberFormat> _compactFormats = {};
 
-  String formatDateSample(String pattern) => DateFormat(pattern).format(DateTime(2026, 12, 31));
-  String formatDateShort(DateTime date) => DateFormat('MMM d').format(date);
+  static DateFormat _date(String pattern) =>
+      _dateFormats.putIfAbsent(pattern, () => DateFormat(pattern));
 
-  String formatMonthYear(DateTime date) => DateFormat('MMMM yyyy').format(date);
+  static NumberFormat _money(String code, int digits) => _moneyFormats.putIfAbsent('$code|$digits', () {
+        return NumberFormat.currency(symbol: currencySymbol(code), decimalDigits: digits);
+      });
 
-  String formatWeekday(DateTime date) => DateFormat('EEE').format(date);
+  static NumberFormat _compact(String code) => _compactFormats.putIfAbsent(code, () {
+        return NumberFormat.compactCurrency(symbol: currencySymbol(code), decimalDigits: 1);
+      });
 
-  String formatTime(DateTime date) => DateFormat('h:mm a').format(date);
+  String formatDate(DateTime date) => _date(settings.dateFormat).format(date);
+
+  String formatDateSample(String pattern) => _date(pattern).format(DateTime(2026, 12, 31));
+  String formatDateShort(DateTime date) => _date('MMM d').format(date);
+
+  String formatDateLong(DateTime date) => _date('EEE, MMM d, yyyy').format(date);
+
+  String formatMonthYear(DateTime date) => _date('MMMM yyyy').format(date);
+
+  String formatWeekday(DateTime date) => _date('EEE').format(date);
+
+  String formatTime(DateTime date) => _date('h:mm a').format(date);
+
+  String formatStamp(DateTime date) => _date('yyyyMMdd-HHmm').format(date);
 
   String money(double amount, {String? currency, bool decimals = true}) {
     if (settings.hideAmounts) return '••••';
     final code = currency ?? settings.baseCurrency;
     final zeroDecimal = code == 'JPY' || code == 'KRW' || code == 'VND' || code == 'IDR';
-    final format = NumberFormat.currency(
-      symbol: currencySymbol(code),
-      decimalDigits: decimals ? (zeroDecimal ? 0 : 2) : 0,
-    );
-    return format.format(amount);
+    return _money(code, decimals ? (zeroDecimal ? 0 : 2) : 0).format(amount);
   }
 
   String signedMoney(double amount, {String? currency}) {
@@ -195,11 +213,7 @@ class AppState extends ChangeNotifier {
   String compactMoney(double amount, {String? currency}) {
     if (settings.hideAmounts) return '••••';
     final code = currency ?? settings.baseCurrency;
-    final format = NumberFormat.compactCurrency(
-      symbol: currencySymbol(code),
-      decimalDigits: 1,
-    );
-    return format.format(amount);
+    return _compact(code).format(amount);
   }
 
   double rateOf(String code) => settings.rates[code] ?? kFallbackRates[code] ?? 1.0;

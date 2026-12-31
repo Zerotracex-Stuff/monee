@@ -1,3 +1,5 @@
+import 'dart:ui' show ImageFilter;
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -220,68 +222,99 @@ class _Dock extends StatelessWidget {
   Widget build(BuildContext context) {
     final bottomInset = MediaQuery.paddingOf(context).bottom;
     final tint = context.colors.primary;
+    final dark = context.isDark;
+    final glassOn = context.select<AppState, bool>((s) => s.settings.glass);
+    final radius = BorderRadius.circular(Radii.lg);
+
+    final surface = DecoratedBox(
+      decoration: BoxDecoration(
+        color: glassOn ? null : context.softSurface,
+        gradient: glassOn
+            ? LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: dark
+                    ? const [Color(0xD91E2226), Color(0xC2171A1D)]
+                    : const [Color(0xD9FFFFFF), Color(0xC2F7F6F2)],
+              )
+            : null,
+        borderRadius: radius,
+        border: Border.all(color: context.hairline),
+      ),
+      child: SizedBox(
+        height: 64,
+        child: Padding(
+          padding: const EdgeInsets.all(6),
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final tabWidth = constraints.maxWidth / destinations.length;
+              return Stack(
+                children: [
+                  AnimatedBuilder(
+                    animation: position,
+                    builder: (context, _) {
+                      final pos = position.value.clamp(0.0, (destinations.length - 1).toDouble());
+                      return Positioned(
+                        left: pos * tabWidth,
+                        top: 0,
+                        bottom: 0,
+                        width: tabWidth,
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(
+                            color: tint.withValues(alpha: dark ? 0.16 : 0.10),
+                            borderRadius: BorderRadius.circular(Radii.md),
+                            border: Border.all(color: tint.withValues(alpha: 0.28)),
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+                  Row(
+                    children: [
+                      for (var i = 0; i < destinations.length; i++)
+                        Expanded(
+                          child: _DockTab(
+                            icon: destinations[i].icon,
+                            activeIcon: destinations[i].activeIcon,
+                            label: destinations[i].label,
+                            selected: i == index,
+                            onTap: () => onTap(i),
+                          ),
+                        ),
+                    ],
+                  ),
+                ],
+              );
+            },
+          ),
+        ),
+      ),
+    );
+
     return Padding(
       padding: EdgeInsets.fromLTRB(16, 0, 16, 12 + bottomInset),
+      // Neutral shadow lives outside the clip; the dock is the one chrome
+      // surface that gets a real backdrop blur when glass is on (one layer,
+      // fixed at the bottom of the screen).
       child: DecoratedBox(
         decoration: BoxDecoration(
-          color: context.softSurface,
-          borderRadius: BorderRadius.circular(Radii.lg),
-          border: Border.all(color: context.hairline),
+          borderRadius: radius,
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withValues(alpha: context.isDark ? 0.30 : 0.06),
+              color: Colors.black.withValues(alpha: dark ? 0.30 : 0.07),
               blurRadius: 18,
               offset: const Offset(0, 6),
             ),
           ],
         ),
-        child: SizedBox(
-          height: 64,
-          child: Padding(
-            padding: const EdgeInsets.all(6),
-            child: LayoutBuilder(
-              builder: (context, constraints) {
-                final tabWidth = constraints.maxWidth / destinations.length;
-                return Stack(
-                  children: [
-                    AnimatedBuilder(
-                      animation: position,
-                      builder: (context, _) {
-                        final pos = position.value.clamp(0.0, (destinations.length - 1).toDouble());
-                        return Positioned(
-                          left: pos * tabWidth,
-                          top: 0,
-                          bottom: 0,
-                          width: tabWidth,
-                          child: DecoratedBox(
-                            decoration: BoxDecoration(
-                              color: tint.withValues(alpha: context.isDark ? 0.16 : 0.10),
-                              borderRadius: BorderRadius.circular(Radii.md),
-                              border: Border.all(color: tint.withValues(alpha: 0.28)),
-                            ),
-                          ),
-                        );
-                      },
-                    ),
-                    Row(
-                      children: [
-                        for (var i = 0; i < destinations.length; i++)
-                          Expanded(
-                            child: _DockTab(
-                              icon: destinations[i].icon,
-                              activeIcon: destinations[i].activeIcon,
-                              label: destinations[i].label,
-                              selected: i == index,
-                              onTap: () => onTap(i),
-                            ),
-                          ),
-                      ],
-                    ),
-                  ],
-                );
-              },
-            ),
-          ),
+        child: ClipRRect(
+          borderRadius: radius,
+          child: glassOn
+              ? BackdropFilter(
+                  filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
+                  child: surface,
+                )
+              : surface,
         ),
       ),
     );

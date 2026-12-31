@@ -129,12 +129,9 @@ const Map<String, double> kFallbackRates = {
   'XOF': 604.0,
 };
 
-String currencySymbol(String code) {
-  for (final c in kCurrencies) {
-    if (c.code == code) return c.symbol;
-  }
-  return code;
-}
+final Map<String, String> _symbolByCode = {for (final c in kCurrencies) c.code: c.symbol};
+
+String currencySymbol(String code) => _symbolByCode[code] ?? code;
 
 String currencyName(String code) {
   for (final c in kCurrencies) {
