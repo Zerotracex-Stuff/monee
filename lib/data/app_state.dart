@@ -1057,6 +1057,7 @@ class AppState extends ChangeNotifier {
       baseCurrency: 'USD',
       rates: settings.rates.isEmpty ? Map<String, double>.from(kFallbackRates) : settings.rates,
       onboardingDone: true,
+      demoMode: true,
     );
     await _persistSettings();
     Haptics.enabled = settings.haptics;
@@ -1439,6 +1440,13 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Removes everything loaded for the demo and reopens onboarding so the
+  /// person can start with their own ledger or explore the demo again.
+  Future<void> exitDemoMode() async {
+    await _clearAllData(keepSettings: true);
+    await updateSettings(settings.copyWith(demoMode: false, onboardingDone: false));
+  }
+
   // ---------------------------------------------------------------------------
   // Backup, restore, CSV
   // ---------------------------------------------------------------------------
@@ -1502,7 +1510,10 @@ class AppState extends ChangeNotifier {
           hideAmounts: parsed.hideAmounts,
           homeSections: parsed.homeSections,
           onboardingDone: true,
+          demoMode: false,
         );
+      } else {
+        importedSettings = settings.copyWith(onboardingDone: true, demoMode: false);
       }
 
       if (replace) {

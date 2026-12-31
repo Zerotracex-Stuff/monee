@@ -776,6 +776,7 @@ class AppSettings {
   final Map<String, double> rates;
   final String? ratesUpdated;
   final bool onboardingDone;
+  final bool demoMode;
   final String? pinHash;
   final bool pinEnabled;
   final Map<String, bool> homeSections;
@@ -796,6 +797,7 @@ class AppSettings {
     this.rates = const {},
     this.ratesUpdated,
     this.onboardingDone = false,
+    this.demoMode = false,
     this.pinHash,
     this.pinEnabled = false,
     this.homeSections = const {
@@ -822,6 +824,7 @@ class AppSettings {
     Map<String, double>? rates,
     Object? ratesUpdated = kUnset,
     bool? onboardingDone,
+    bool? demoMode,
     Object? pinHash = kUnset,
     bool? pinEnabled,
     Map<String, bool>? homeSections,
@@ -842,6 +845,7 @@ class AppSettings {
         rates: rates ?? this.rates,
         ratesUpdated: ratesUpdated == kUnset ? this.ratesUpdated : ratesUpdated as String?,
         onboardingDone: onboardingDone ?? this.onboardingDone,
+        demoMode: demoMode ?? this.demoMode,
         pinHash: pinHash == kUnset ? this.pinHash : pinHash as String?,
         pinEnabled: pinEnabled ?? this.pinEnabled,
         homeSections: homeSections ?? this.homeSections,
@@ -863,6 +867,7 @@ class AppSettings {
         'rates': rates,
         'ratesUpdated': ratesUpdated,
         'onboardingDone': onboardingDone,
+        'demoMode': demoMode,
         'pinHash': pinHash,
         'pinEnabled': pinEnabled,
         'homeSections': homeSections,
@@ -904,6 +909,7 @@ class AppSettings {
       rates: rates,
       ratesUpdated: j['ratesUpdated'] as String?,
       onboardingDone: j['onboardingDone'] == true,
+      demoMode: j['demoMode'] == true,
       pinHash: j['pinHash'] as String?,
       pinEnabled: j['pinEnabled'] == true,
       homeSections: sections,

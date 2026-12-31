@@ -89,16 +89,48 @@ jobs:
             exit 1
           fi
           NAME="${TAG#v}"
+          if [[ "$NAME" =~ ^([0-9]+)\.([0-9]+)\.([0-9]+) ]]; then
+            CODE=$(( (10#${BASH_REMATCH[1]} * 10000) + (10#${BASH_REMATCH[2]} * 100) + 10#${BASH_REMATCH[3]} ))
+          else
+            CODE="${{ github.run_number }}"
+          fi
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
           echo "name=$NAME" >> "$GITHUB_OUTPUT"
+          echo "code=$CODE" >> "$GITHUB_OUTPUT"
+
+      - name: Set up release signing
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ] || [ -z "$KEYSTORE_PASSWORD" ] || [ -z "$KEY_ALIAS" ] || [ -z "$KEY_PASSWORD" ]; then
+            echo "Release signing secrets are missing. Set ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS and ANDROID_KEY_PASSWORD." >&2
+            exit 1
+          fi
+          KEYSTORE_PATH="$RUNNER_TEMP/monee-release.jks"
+          printf '%s' "$KEYSTORE_BASE64" | base64 -d > "$KEYSTORE_PATH"
+          printf 'storeFile=%s\nstorePassword=%s\nkeyAlias=%s\nkeyPassword=%s\nstoreType=JKS\n' \
+            "$KEYSTORE_PATH" "$KEYSTORE_PASSWORD" "$KEY_ALIAS" "$KEY_PASSWORD" > android/key.properties
+          chmod 600 "$KEYSTORE_PATH" android/key.properties
 
       - name: Build release APK
         env:
           APP_NAME: ${{ steps.version.outputs.name }}
+          APP_CODE: ${{ steps.version.outputs.code }}
         run: |
           flutter build apk --release \
             --build-name="$APP_NAME" \
-            --build-number="${{ github.run_number }}"
+            --build-number="$APP_CODE"
+
+      - name: Verify release signing
+        run: |
+          APK=build/app/outputs/flutter-apk/app-release.apk
+          SDK="${ANDROID_SDK_ROOT:-$ANDROID_HOME}"
+          BT="$(ls -d "$SDK"/build-tools/* | sort -V | tail -1)"
+          "$BT/apksigner" verify --print-certs "$APK" | head -12
+          "$BT/aapt" dump badging "$APK" | grep -m1 '^package:'
 
       - name: Prepare release asset
         id: asset
@@ -127,6 +159,11 @@ jobs:
             echo
             echo "Offline-first personal finance app built with Flutter."
             echo
+            echo "### What's new"
+            echo "- Floating **Exit demo** button while exploring demo data: clears the sample ledger and returns to onboarding."
+            echo "- Rebuilt transaction editor: compact amount and type bar, one quiet field card, and sheets for type, account and repeat."
+            echo "- Stable release signing key and semver version codes: newer APKs install as an update over older ones."
+            echo
             echo "### What's inside"
             echo "- Multi-currency accounts, transfers, income & expenses"
             echo "- Budgets with category limits, rollover and alerts"
@@ -136,14 +173,15 @@ jobs:
             echo "- Smart title rules, templates and bank-message parser"
             echo "- Currency converter, loan EMI, compound interest and bill splitter"
             echo "- Backups (JSON), CSV export/import and activity log"
-            echo "- PIN lock, layered glass design, ambient light and rolling numbers"
+            echo "- PIN lock, glass cards, ambient light and tabular figures"
             echo
-            echo "### Install"
+            echo "### Install & update"
             echo "1. Download \`${ASSET_NAME}\` below."
             echo "2. Allow installation from this source when prompted."
             echo "3. Open Monee and choose **Explore with demo data** or start fresh."
+            echo "4. Future releases are signed with the same key, so they install straight over this one."
             echo
-            echo "> This APK is signed with the Flutter debug keystore so it installs directly. Keep your JSON backups safe."
+            echo "> **One-time note:** builds up to v1.1.1 used a temporary CI debug key. If you have one of those installed, uninstall it once (make a JSON backup first) before installing this version; from here on updates install in place."
           } > "$NOTES_FILE"
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" "$ASSET#$ASSET_NAME" --clobber

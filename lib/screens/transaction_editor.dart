@@ -44,6 +44,8 @@ class _TransactionEditorScreenState extends State<TransactionEditorScreen> {
   String? _originalPhotoPath;
   bool _categoryTouched = false;
 
+  static const _primaryTypes = [TxType.expense, TxType.income, TxType.transfer];
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
@@ -173,6 +175,16 @@ class _TransactionEditorScreenState extends State<TransactionEditorScreen> {
     };
   }
 
+  String _intervalUnit(Recurrence recurrence, int count) {
+    return switch (recurrence) {
+      Recurrence.daily => count == 1 ? 'day' : 'days',
+      Recurrence.weekly => count == 1 ? 'week' : 'weeks',
+      Recurrence.monthly => count == 1 ? 'month' : 'months',
+      Recurrence.yearly => count == 1 ? 'year' : 'years',
+      Recurrence.none => '',
+    };
+  }
+
   void _onTypeChanged(TxType type) {
     if (type == _type) return;
     Haptics.tap();
@@ -273,6 +285,166 @@ class _TransactionEditorScreenState extends State<TransactionEditorScreen> {
     );
     if (picked == null || !mounted) return;
     setState(() => _endDate = picked);
+  }
+
+  Future<void> _openTypeSheet() async {
+    final chosen = await showGlassSheet<TxType>(context, (sheetContext) {
+      final selected = _type;
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const SheetHeader(
+            title: 'Transaction type',
+            subtitle: 'Choose how this entry behaves in your ledger.',
+          ),
+          for (final type in TxType.values)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: _SheetOption(
+                icon: _typeIcon(type),
+                color: _typeColor(type),
+                title: type.label,
+                subtitle: _typeHint(type),
+                selected: type == selected,
+                onTap: () => Navigator.of(sheetContext).pop(type),
+              ),
+            ),
+        ],
+      );
+    });
+    if (chosen != null && mounted) _onTypeChanged(chosen);
+  }
+
+  Future<void> _openAccountSheet({required bool to}) async {
+    final state = context.read<AppState>();
+    final accounts = state.accounts.where((a) => !a.archived && (!to || a.id != _accountId)).toList();
+    final current = to ? _toAccountId : _accountId;
+    final title = to ? 'To account' : (_type == TxType.transfer && !_editing ? 'From account' : 'Account');
+    final chosen = await showGlassSheet<String>(context, (sheetContext) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          SheetHeader(title: title),
+          if (accounts.isEmpty)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: Text('No other accounts available.', style: sheetContext.texts.bodySmall),
+            ),
+          for (final account in accounts)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: _SheetOption(
+                icon: iconFor(account.icon),
+                color: Color(account.color),
+                title: account.name,
+                subtitle: '${account.currency} · ${state.money(state.accountBalance(account.id), currency: account.currency)}',
+                selected: account.id == current,
+                onTap: () => Navigator.of(sheetContext).pop(account.id),
+              ),
+            ),
+        ],
+      );
+    });
+    if (chosen == null || !mounted) return;
+    setState(() {
+      if (to) {
+        _toAccountId = chosen;
+      } else {
+        _accountId = chosen;
+        if (_toAccountId == chosen) {
+          final other = state.accounts.where((a) => a.id != chosen).toList();
+          _toAccountId = other.isNotEmpty ? other.first.id : null;
+        }
+      }
+    });
+  }
+
+  Future<void> _openRepeatSheet() async {
+    await showGlassSheet<void>(context, (_) {
+      return StatefulBuilder(
+        builder: (sheetContext, setSheet) {
+          void update(VoidCallback fn) {
+            if (!mounted) return;
+            setState(fn);
+            if (sheetContext.mounted) setSheet(() {});
+          }
+
+          final state = context.read<AppState>();
+          final unit = _intervalUnit(_recurrence, _interval);
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const SheetHeader(
+                title: 'Repeat',
+                subtitle: 'Schedule this transaction to recur automatically.',
+              ),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  for (final recurrence in Recurrence.values)
+                    ChoicePill(
+                      label: recurrence.label,
+                      selected: _recurrence == recurrence,
+                      onTap: () => update(() {
+                        _recurrence = recurrence;
+                        if (recurrence == Recurrence.none) _endDate = null;
+                      }),
+                    ),
+                ],
+              ),
+              if (_recurrence != Recurrence.none) ...[
+                const SizedBox(height: 20),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        'Repeat every',
+                        style: context.texts.bodyMedium?.copyWith(color: context.colors.onSurfaceVariant),
+                      ),
+                    ),
+                    _StepperValue(
+                      value: _interval,
+                      onMinus: _interval > 1 ? () => update(() => _interval--) : null,
+                      onPlus: _interval < 365 ? () => update(() => _interval++) : null,
+                    ),
+                    const SizedBox(width: 8),
+                    SizedBox(
+                      width: 46,
+                      child: Text(unit, style: context.texts.bodySmall),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 14),
+                Row(
+                  children: [
+                    Expanded(
+                      child: _TapField(
+                        icon: Icons.event_busy_rounded,
+                        label: _endDate == null ? 'No end date' : 'Until ${state.formatDate(_endDate!)}',
+                        onTap: () async {
+                          await _pickEndDate();
+                          if (sheetContext.mounted) setSheet(() {});
+                        },
+                      ),
+                    ),
+                    if (_endDate != null) ...[
+                      const SizedBox(width: 8),
+                      GlassIconButton(
+                        icon: Icons.close_rounded,
+                        size: 40,
+                        iconSize: 18,
+                        onTap: () => update(() => _endDate = null),
+                      ),
+                    ],
+                  ],
+                ),
+              ],
+            ],
+          );
+        },
+      );
+    });
   }
 
   Future<void> _save() async {
@@ -384,9 +556,21 @@ class _TransactionEditorScreenState extends State<TransactionEditorScreen> {
     final currency = account?.currency ?? state.settings.baseCurrency;
     final categories = _pickerCategories(state, _type);
     final isTransfer = _type == TxType.transfer;
-    final showRecurrence = _type == TxType.upcoming || _type == TxType.subscription || _type == TxType.repetitive;
-    final showPaidToggle = _type != TxType.expense && _type != TxType.income && _type != TxType.transfer || _editing;
-    final canChooseCategory = categories.any((c) => c.id == _categoryId) || isTransfer;
+    final selectedCategory = state.categoryById(_categoryId);
+    final toAccount = state.accountById(_toAccountId);
+    final showRepeat = _type == TxType.expense ||
+        _type == TxType.income ||
+        _type == TxType.upcoming ||
+        _type == TxType.subscription ||
+        _type == TxType.repetitive;
+    final showPaid = (_type != TxType.expense && _type != TxType.income && _type != TxType.transfer) || _editing;
+    final positive = _type == TxType.income || _type == TxType.debt;
+    final amountColor = positive ? context.colors.primary : context.colors.onSurface;
+    final repeatValue = _recurrence == Recurrence.none
+        ? 'One time'
+        : '${_interval == 1 ? _recurrence.label : 'Every $_interval ${_intervalUnit(_recurrence, _interval)}'}${_endDate == null ? '' : ' · until ${state.formatDate(_endDate!)}'}';
+    final dark = context.isDark;
+    final bg = dark ? MoneeColors.bgDark : MoneeColors.bgLight;
 
     return AmbientScaffold(
       appBar: AppBar(
@@ -409,8 +593,8 @@ class _TransactionEditorScreenState extends State<TransactionEditorScreen> {
             begin: Alignment.topCenter,
             end: Alignment.bottomCenter,
             colors: [
-              (context.isDark ? MoneeColors.bgDark : MoneeColors.bgLight).withValues(alpha: 0.0),
-              (context.isDark ? MoneeColors.bgDark : MoneeColors.bgLight).withValues(alpha: 0.92),
+              bg.withValues(alpha: 0.0),
+              bg.withValues(alpha: 0.92),
             ],
           ),
         ),
@@ -422,14 +606,14 @@ class _TransactionEditorScreenState extends State<TransactionEditorScreen> {
         ),
       ),
       body: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
+        padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
         keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             if (!_editing && state.templates.isNotEmpty) ...[
               SizedBox(
-                height: 40,
+                height: 36,
                 child: ListView.separated(
                   scrollDirection: Axis.horizontal,
                   itemCount: state.templates.length,
@@ -441,22 +625,22 @@ class _TransactionEditorScreenState extends State<TransactionEditorScreen> {
                       icon: iconFor(template.icon),
                       onTap: () => _applyTemplate(template),
                       selected: false,
+                      padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
                     );
                   },
                 ),
               ),
               const SizedBox(height: 12),
             ],
-            // Amount
+
+            // Amount and type, together at the top.
             GlassCard(
-              radius: 26,
-              padding: const EdgeInsets.fromLTRB(18, 16, 18, 18),
+              radius: Radii.xl,
+              padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
               child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Text('AMOUNT', style: context.texts.labelSmall?.copyWith(letterSpacing: 1.0)),
-                  const SizedBox(height: 6),
                   Row(
-                    crossAxisAlignment: CrossAxisAlignment.center,
                     children: [
                       Text(
                         currencySymbol(currency),
@@ -465,27 +649,28 @@ class _TransactionEditorScreenState extends State<TransactionEditorScreen> {
                           color: context.colors.onSurfaceVariant,
                         ),
                       ),
-                      const SizedBox(width: 10),
+                      const SizedBox(width: 8),
                       Expanded(
                         child: TextField(
                           controller: _amountController,
                           keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                          textAlign: TextAlign.left,
                           inputFormatters: [
                             FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]')),
                           ],
                           style: context.texts.displaySmall?.copyWith(
                             fontFamily: 'Sora',
-                            fontSize: 38,
-                            fontWeight: FontWeight.w700,
-                            color: _type == TxType.income || _type == TxType.debt ? MoneeColors.mintDeep : context.colors.onSurface,
+                            fontSize: 36,
+                            fontWeight: FontWeight.w600,
+                            letterSpacing: -0.6,
+                            color: amountColor,
                           ),
                           decoration: InputDecoration(
                             hintText: '0.00',
                             hintStyle: context.texts.displaySmall?.copyWith(
                               fontFamily: 'Sora',
-                              fontSize: 38,
-                              fontWeight: FontWeight.w700,
+                              fontSize: 36,
+                              fontWeight: FontWeight.w600,
+                              letterSpacing: -0.6,
                               color: context.colors.onSurfaceVariant.withValues(alpha: 0.35),
                             ),
                             filled: false,
@@ -497,411 +682,224 @@ class _TransactionEditorScreenState extends State<TransactionEditorScreen> {
                           ),
                         ),
                       ),
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                        decoration: BoxDecoration(
-                          color: _typeColor(_type).withValues(alpha: 0.16),
-                          borderRadius: BorderRadius.circular(Radii.pill),
-                        ),
-                        child: Text(
-                          _type.label,
-                          style: context.texts.labelSmall?.copyWith(color: _typeColor(_type)),
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 16),
-
-            // Type
-            _EditorCard(
-              title: 'Type',
-              icon: Icons.swap_vert_rounded,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: [
-                      for (final type in TxType.values)
-                        ChoicePill(
-                          label: type.label,
-                          icon: _typeIcon(type),
-                          color: _typeColor(type),
-                          selected: _type == type,
-                          onTap: () => _onTypeChanged(type),
-                        ),
                     ],
                   ),
                   const SizedBox(height: 12),
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Icon(Icons.info_outline_rounded, size: 15, color: context.colors.onSurfaceVariant),
-                      const SizedBox(width: 7),
-                      Expanded(
-                        child: Text(_typeHint(_type), style: context.texts.bodySmall?.copyWith(fontSize: 12)),
-                      ),
-                    ],
+                  _TypeBar(
+                    type: _type,
+                    primary: _primaryTypes,
+                    onPrimary: _onTypeChanged,
+                    onMore: _openTypeSheet,
                   ),
                 ],
               ),
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: 12),
 
-            // Account(s)
-            _EditorCard(
-              title: _type == TxType.transfer && !_editing ? 'From account' : 'Account',
-              icon: Icons.account_balance_wallet_rounded,
+            // Every other field in one quiet ledger card.
+            GlassCard(
+              radius: Radii.xl,
+              padding: const EdgeInsets.fromLTRB(14, 2, 14, 6),
               child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: [
-                      for (final a in state.accounts.where((a) => !a.archived))
-                        ChoicePill(
-                          label: '${a.name} · ${a.currency}',
-                          icon: iconFor(a.icon),
-                          color: Color(a.color),
-                          selected: a.id == _accountId,
-                          onTap: () => setState(() {
-                            _accountId = a.id;
-                            if (_toAccountId == a.id) {
-                              final other = state.accounts.where((x) => x.id != a.id).toList();
-                              _toAccountId = other.isNotEmpty ? other.first.id : null;
-                            }
-                          }),
-                        ),
-                    ],
-                  ),
-                  if (_type == TxType.transfer && !_editing) ...[
-                    const SizedBox(height: 16),
-                    Text('TO ACCOUNT', style: context.texts.labelSmall?.copyWith(letterSpacing: 0.8)),
-                    const SizedBox(height: 8),
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 8,
-                      children: [
-                        for (final a in state.accounts.where((a) => !a.archived && a.id != _accountId))
-                          ChoicePill(
-                            label: '${a.name} · ${a.currency}',
-                            icon: iconFor(a.icon),
-                            color: Color(a.color),
-                            selected: a.id == _toAccountId,
-                            onTap: () => setState(() => _toAccountId = a.id),
-                          ),
-                      ],
-                    ),
-                    const SizedBox(height: 10),
-                    Text(
-                      'The converted amount is calculated automatically using your saved exchange rates.',
-                      style: context.texts.bodySmall?.copyWith(fontSize: 12),
-                    ),
-                  ],
-                ],
-              ),
-            ),
-
-            // Category
-            if (!isTransfer) ...[
-              const SizedBox(height: 16),
-              _EditorCard(
-                title: 'Category',
-                icon: Icons.category_rounded,
-                child: categories.isEmpty
-                    ? Text('No categories yet. Add one to get started.', style: context.texts.bodySmall)
-                    : SizedBox(
-                        height: 92,
-                        child: ListView.separated(
-                          scrollDirection: Axis.horizontal,
-                          clipBehavior: Clip.none,
-                          itemCount: categories.length + 1,
-                          separatorBuilder: (_, __) => const SizedBox(width: 10),
-                          itemBuilder: (context, index) {
-                            if (index == categories.length) {
-                              return _CategoryPickItem(
-                                label: 'Manage',
-                                icon: Icons.tune_rounded,
-                                color: context.colors.onSurfaceVariant,
-                                selected: false,
-                                onTap: () {
-                                  Navigator.of(context).push(
-                                    RecedePageRoute<void>(builder: (_) => const CategoriesScreen()),
-                                  );
-                                },
-                              );
-                            }
-                            final category = categories[index];
-                            final selected = category.id == _categoryId;
-                            return _CategoryPickItem(
-                              label: category.name,
-                              icon: iconFor(category.icon),
-                              color: Color(category.color),
-                              selected: selected,
-                              onTap: () {
-                                Haptics.tap();
-                                setState(() {
-                                  _categoryId = category.id;
-                                  _categoryTouched = true;
-                                });
-                              },
-                            );
-                          },
-                        ),
-                      ),
-              ),
-            ],
-
-            // Title & note
-            const SizedBox(height: 16),
-            _EditorCard(
-              title: 'Details',
-              icon: Icons.edit_note_rounded,
-              child: Column(
-                children: [
-                  MoneeTextField(
+                  _InlineInput(
                     controller: _titleController,
-                    label: 'Title',
-                    hint: 'e.g. Coffee with Alex',
+                    hint: 'Title',
                     icon: Icons.title_rounded,
                     textInputAction: TextInputAction.next,
-                    onChanged: _onTitleChanged,
-                    suffix: _titleController.text.isNotEmpty
-                        ? IconButton(
-                            onPressed: () => setState(() => _titleController.clear()),
-                            icon: const Icon(Icons.close_rounded, size: 18),
-                          )
-                        : null,
+                    onChanged: (value) {
+                      _onTitleChanged(value);
+                      setState(() {});
+                    },
+                    suffix: _titleController.text.isEmpty
+                        ? null
+                        : IconButton(
+                            onPressed: () => setState(_titleController.clear),
+                            icon: Icon(Icons.close_rounded, size: 17, color: context.colors.onSurfaceVariant),
+                            padding: EdgeInsets.zero,
+                            constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+                          ),
                   ),
-                  const SizedBox(height: 12),
-                  MoneeTextField(
-                    controller: _noteController,
-                    label: 'Note',
-                    hint: 'Add a little context…',
-                    icon: Icons.notes_rounded,
-                    maxLines: 3,
-                    textCapitalization: TextCapitalization.sentences,
-                  ),
-                  const SizedBox(height: 4),
-                  Row(
-                    children: [
-                      if (_type != TxType.credit && _type != TxType.debt)
-                        Expanded(child: _CategoryHint(categoryId: _categoryId, visible: !isTransfer && canChooseCategory))
-                      else
-                        const Spacer(),
-                    ],
-                  ),
-                ],
-              ),
-            ),
+                  _Hairline(),
 
-            // Date & time
-            const SizedBox(height: 16),
-            _EditorCard(
-              title: 'Date & time',
-              icon: Icons.calendar_today_rounded,
-              child: Row(
-                children: [
-                  Expanded(
-                    child: _TapField(
-                      icon: Icons.event_rounded,
-                      label: state.formatDate(_date),
-                      onTap: _pickDate,
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: _TapField(
-                      icon: Icons.schedule_rounded,
-                      label: state.formatTime(_date),
-                      onTap: _pickTime,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-
-            // Recurrence
-            if (showRecurrence || _type == TxType.expense || _type == TxType.income) ...[
-              const SizedBox(height: 16),
-              _EditorCard(
-                title: showRecurrence ? 'Schedule' : 'Repeat',
-                icon: Icons.event_repeat_rounded,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 8,
-                      children: [
-                        for (final r in Recurrence.values)
-                          ChoicePill(
-                            label: r == Recurrence.none ? 'One time' : r.label,
-                            selected: _recurrence == r,
-                            onTap: () => setState(() {
-                              _recurrence = r;
-                              if (r == Recurrence.none) _endDate = null;
-                            }),
-                          ),
-                      ],
-                    ),
-                    if (_recurrence != Recurrence.none) ...[
-                      const SizedBox(height: 16),
-                      Row(
-                        children: [
-                          Text('Repeat every', style: context.texts.bodyMedium?.copyWith(color: context.colors.onSurfaceVariant)),
-                          const Spacer(),
-                          _StepperValue(
-                            value: _interval,
-                            onMinus: _interval > 1 ? () => setState(() => _interval--) : null,
-                            onPlus: _interval < 365 ? () => setState(() => _interval++) : null,
-                          ),
-                          const SizedBox(width: 8),
-                          Text(
-                            _recurrence == Recurrence.daily
-                                ? (_interval == 1 ? 'day' : 'days')
-                                : _recurrence == Recurrence.weekly
-                                    ? (_interval == 1 ? 'week' : 'weeks')
-                                    : _recurrence == Recurrence.monthly
-                                        ? (_interval == 1 ? 'month' : 'months')
-                                        : (_interval == 1 ? 'year' : 'years'),
-                            style: context.texts.bodySmall,
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 12),
-                      Row(
-                        children: [
-                          Expanded(
-                            child: _TapField(
-                              icon: Icons.event_busy_rounded,
-                              label: _endDate == null ? 'No end date' : 'Until ${state.formatDate(_endDate!)}',
-                              onTap: _pickEndDate,
-                            ),
-                          ),
-                          if (_endDate != null) ...[
-                            const SizedBox(width: 8),
-                            GlassIconButton(
-                              icon: Icons.close_rounded,
-                              size: 40,
-                              iconSize: 18,
-                              onTap: () => setState(() => _endDate = null),
-                            ),
-                          ],
-                        ],
-                      ),
-                    ],
-                  ],
-                ),
-              ),
-            ],
-
-            // Paid switch
-            if (showPaidToggle) ...[
-              const SizedBox(height: 16),
-              GlassCard(
-                radius: 22,
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                child: Row(
-                  children: [
-                    Container(
-                      width: 40,
-                      height: 40,
-                      decoration: BoxDecoration(
-                        color: (_isPaid ? MoneeColors.mint : MoneeColors.amber).withValues(alpha: 0.16),
-                        borderRadius: BorderRadius.circular(13),
-                      ),
-                      child: Icon(
-                        _isPaid ? Icons.check_circle_rounded : Icons.schedule_rounded,
-                        size: 21,
-                        color: _isPaid ? MoneeColors.mintDeep : MoneeColors.amber,
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
+                  if (!isTransfer) ...[
+                    Padding(
+                      padding: const EdgeInsets.only(top: 12, bottom: 8),
                       child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          Text(_isPaid ? 'Paid / settled' : 'Unpaid / pending', style: context.texts.titleSmall),
-                          const SizedBox(height: 2),
-                          Text(
-                            _isPaid ? 'Counts toward your balances and budgets.' : 'Stays on your upcoming list until marked paid.',
-                            style: context.texts.bodySmall?.copyWith(fontSize: 11.5),
-                          ),
-                        ],
-                      ),
-                    ),
-                    Switch(
-                      value: _isPaid,
-                      onChanged: (value) {
-                        Haptics.tap();
-                        setState(() => _isPaid = value);
-                      },
-                    ),
-                  ],
-                ),
-              ),
-            ],
-
-            // Receipt photo
-            const SizedBox(height: 16),
-            _EditorCard(
-              title: 'Receipt photo',
-              icon: Icons.photo_camera_rounded,
-              trailing: _photoPath != null
-                  ? TextButton.icon(
-                      onPressed: () => setState(() => _photoPath = null),
-                      icon: const Icon(Icons.delete_outline_rounded, size: 17),
-                      label: const Text('Remove'),
-                      style: TextButton.styleFrom(foregroundColor: MoneeColors.coral),
-                    )
-                  : null,
-              child: _photoPath == null
-                  ? SoftButton(
-                      label: 'Attach a photo',
-                      icon: Icons.add_photo_alternate_rounded,
-                      onPressed: _pickImage,
-                    )
-                  : Row(
-                      children: [
-                        ClipRRect(
-                          borderRadius: BorderRadius.circular(16),
-                          child: Image.file(
-                            File(_photoPath!),
-                            width: 86,
-                            height: 86,
-                            fit: BoxFit.cover,
-                            errorBuilder: (_, __, ___) => Container(
-                              width: 86,
-                              height: 86,
-                              color: context.softSurface,
-                              child: const Icon(Icons.broken_image_rounded),
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 14),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
+                          Row(
                             children: [
-                              Text('Photo attached', style: context.texts.titleSmall),
-                              const SizedBox(height: 2),
-                              Text(
-                                'It will morph into the detail view when you open this transaction.',
-                                style: context.texts.bodySmall?.copyWith(fontSize: 11.5),
+                              Icon(Icons.category_rounded, size: 17, color: context.colors.onSurfaceVariant),
+                              const SizedBox(width: 10),
+                              Text('Category', style: context.texts.bodySmall?.copyWith(color: context.colors.onSurfaceVariant)),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: Text(
+                                  selectedCategory?.name ?? '',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  textAlign: TextAlign.right,
+                                  style: context.texts.labelMedium?.copyWith(
+                                    color: context.colors.onSurface,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
                               ),
                             ],
                           ),
+                          const SizedBox(height: 10),
+                          SizedBox(
+                            height: 58,
+                            child: categories.isEmpty
+                                ? Align(
+                                    alignment: Alignment.centerLeft,
+                                    child: Text('No categories yet. Add one to get started.', style: context.texts.bodySmall),
+                                  )
+                                : ListView.separated(
+                                    scrollDirection: Axis.horizontal,
+                                    clipBehavior: Clip.none,
+                                    itemCount: categories.length + 1,
+                                    separatorBuilder: (_, __) => const SizedBox(width: 8),
+                                    itemBuilder: (context, index) {
+                                      if (index == categories.length) {
+                                        return _CategoryChip(
+                                          label: 'Manage',
+                                          icon: Icons.tune_rounded,
+                                          color: context.colors.onSurfaceVariant,
+                                          selected: false,
+                                          onTap: () {
+                                            Navigator.of(context).push(
+                                              RecedePageRoute<void>(builder: (_) => const CategoriesScreen()),
+                                            );
+                                          },
+                                        );
+                                      }
+                                      final category = categories[index];
+                                      return _CategoryChip(
+                                        label: category.name,
+                                        icon: iconFor(category.icon),
+                                        color: Color(category.color),
+                                        selected: category.id == _categoryId,
+                                        onTap: () {
+                                          Haptics.tap();
+                                          setState(() {
+                                            _categoryId = category.id;
+                                            _categoryTouched = true;
+                                          });
+                                        },
+                                      );
+                                    },
+                                  ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    _Hairline(),
+                  ],
+
+                  _DetailRow(
+                    icon: Icons.account_balance_wallet_rounded,
+                    label: isTransfer && !_editing ? 'From account' : 'Account',
+                    value: account == null ? 'Choose account' : '${account.name} · ${account.currency}',
+                    onTap: () => _openAccountSheet(to: false),
+                  ),
+
+                  if (isTransfer && !_editing) ...[
+                    _Hairline(),
+                    _DetailRow(
+                      icon: Icons.swap_horiz_rounded,
+                      label: 'To account',
+                      value: toAccount == null ? 'Choose account' : '${toAccount.name} · ${toAccount.currency}',
+                      onTap: () => _openAccountSheet(to: true),
+                    ),
+                  ],
+
+                  _Hairline(),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 5),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          flex: 3,
+                          child: _TapField(
+                            icon: Icons.event_rounded,
+                            label: state.formatDate(_date),
+                            onTap: _pickDate,
+                          ),
                         ),
                         const SizedBox(width: 8),
-                        GlassIconButton(icon: Icons.swap_horiz_rounded, size: 40, onTap: _pickImage),
+                        Expanded(
+                          flex: 2,
+                          child: _TapField(
+                            icon: Icons.schedule_rounded,
+                            label: state.formatTime(_date),
+                            onTap: _pickTime,
+                          ),
+                        ),
                       ],
                     ),
+                  ),
+
+                  if (showRepeat) ...[
+                    _Hairline(),
+                    _DetailRow(
+                      icon: Icons.event_repeat_rounded,
+                      label: 'Repeat',
+                      value: repeatValue,
+                      onTap: _openRepeatSheet,
+                    ),
+                  ],
+
+                  if (showPaid) ...[
+                    _Hairline(),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 2),
+                      child: Row(
+                        children: [
+                          Icon(
+                            _isPaid ? Icons.check_circle_outline_rounded : Icons.schedule_rounded,
+                            size: 18,
+                            color: context.colors.onSurfaceVariant,
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Text(
+                              _isPaid ? 'Paid' : 'Pending',
+                              style: context.texts.labelMedium?.copyWith(
+                                color: context.colors.onSurface,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
+                          Switch(
+                            value: _isPaid,
+                            onChanged: (value) {
+                              Haptics.tap();
+                              setState(() => _isPaid = value);
+                            },
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+
+                  _Hairline(),
+                  _InlineInput(
+                    controller: _noteController,
+                    hint: 'Note (optional)',
+                    icon: Icons.notes_rounded,
+                    maxLines: 2,
+                  ),
+                  _Hairline(),
+                  _ReceiptRow(
+                    photoPath: _photoPath,
+                    onPick: _pickImage,
+                    onRemove: () => setState(() => _photoPath = null),
+                  ),
+                ],
+              ),
             ),
           ],
         ),
@@ -910,47 +908,200 @@ class _TransactionEditorScreenState extends State<TransactionEditorScreen> {
   }
 }
 
-class _EditorCard extends StatelessWidget {
-  final String title;
-  final IconData icon;
-  final Widget child;
-  final Widget? trailing;
+class _TypeBar extends StatelessWidget {
+  final TxType type;
+  final List<TxType> primary;
+  final ValueChanged<TxType> onPrimary;
+  final VoidCallback onMore;
 
-  const _EditorCard({required this.title, required this.icon, required this.child, this.trailing});
+  const _TypeBar({
+    required this.type,
+    required this.primary,
+    required this.onPrimary,
+    required this.onMore,
+  });
 
   @override
   Widget build(BuildContext context) {
-    return GlassCard(
-      radius: 24,
-      padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
+    final isMore = !primary.contains(type);
+    final entries = <({String label, bool selected, VoidCallback onTap})>[
+      for (final item in primary)
+        (label: item.label, selected: type == item, onTap: () => onPrimary(item)),
+      (
+        label: isMore ? type.label : 'More',
+        selected: isMore,
+        onTap: onMore,
+      ),
+    ];
+    return Container(
+      padding: const EdgeInsets.all(3),
+      decoration: BoxDecoration(
+        color: context.mutedSurface,
+        borderRadius: BorderRadius.circular(Radii.md),
+        border: Border.all(color: context.hairline),
+      ),
+      child: Row(
         children: [
-          Row(
-            children: [
-              Icon(icon, size: 16, color: context.colors.onSurfaceVariant),
-              const SizedBox(width: 8),
-              Text(title, style: context.texts.labelSmall),
-              const Spacer(),
-              if (trailing != null) trailing!,
-            ],
-          ),
-          const SizedBox(height: 12),
-          child,
+          for (final entry in entries)
+            Expanded(
+              child: Material(
+                color: entry.selected ? context.colors.primary.withValues(alpha: context.isDark ? 0.20 : 0.12) : Colors.transparent,
+                borderRadius: BorderRadius.circular(Radii.sm),
+                clipBehavior: Clip.antiAlias,
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(Radii.sm),
+                  onTap: entry.onTap,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
+                    child: Center(
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(
+                          entry.label,
+                          maxLines: 1,
+                          style: context.texts.labelMedium?.copyWith(
+                            fontSize: 11.5,
+                            fontWeight: entry.selected ? FontWeight.w600 : FontWeight.w500,
+                            color: entry.selected ? context.colors.onSurface : context.colors.onSurfaceVariant,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
         ],
       ),
     );
   }
 }
 
-class _CategoryPickItem extends StatelessWidget {
+class _Hairline extends StatelessWidget {
+  const _Hairline();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(height: 1, color: context.hairline);
+  }
+}
+
+class _InlineInput extends StatelessWidget {
+  final TextEditingController controller;
+  final String hint;
+  final IconData icon;
+  final ValueChanged<String>? onChanged;
+  final TextInputAction? textInputAction;
+  final int maxLines;
+  final Widget? suffix;
+
+  const _InlineInput({
+    required this.controller,
+    required this.hint,
+    required this.icon,
+    this.onChanged,
+    this.textInputAction,
+    this.maxLines = 1,
+    this.suffix,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        Icon(icon, size: 18, color: context.colors.onSurfaceVariant),
+        const SizedBox(width: 12),
+        Expanded(
+          child: TextField(
+            controller: controller,
+            onChanged: onChanged,
+            textInputAction: textInputAction,
+            maxLines: maxLines,
+            textCapitalization: TextCapitalization.sentences,
+            style: context.texts.bodyLarge?.copyWith(fontSize: 15),
+            decoration: InputDecoration(
+              hintText: hint,
+              hintStyle: context.texts.bodyLarge?.copyWith(
+                fontSize: 15,
+                color: context.colors.onSurfaceVariant.withValues(alpha: 0.7),
+              ),
+              filled: false,
+              isDense: true,
+              contentPadding: const EdgeInsets.symmetric(vertical: 13),
+              border: InputBorder.none,
+              enabledBorder: InputBorder.none,
+              focusedBorder: InputBorder.none,
+            ),
+          ),
+        ),
+        if (suffix != null) suffix!,
+      ],
+    );
+  }
+}
+
+class _DetailRow extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final String value;
+  final VoidCallback onTap;
+
+  const _DetailRow({
+    required this.icon,
+    required this.label,
+    required this.value,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(Radii.sm),
+        onTap: () {
+          Haptics.tap();
+          onTap();
+        },
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 13, horizontal: 2),
+          child: Row(
+            children: [
+              Icon(icon, size: 18, color: context.colors.onSurfaceVariant),
+              const SizedBox(width: 12),
+              Text(label, style: context.texts.bodySmall?.copyWith(color: context.colors.onSurfaceVariant)),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  value,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  textAlign: TextAlign.right,
+                  style: context.texts.labelMedium?.copyWith(
+                    color: context.colors.onSurface,
+                    fontWeight: FontWeight.w600,
+                    fontSize: 13,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 2),
+              Icon(Icons.chevron_right_rounded, size: 18, color: context.colors.onSurfaceVariant.withValues(alpha: 0.7)),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _CategoryChip extends StatelessWidget {
   final String label;
   final IconData icon;
   final Color color;
   final bool selected;
   final VoidCallback onTap;
 
-  const _CategoryPickItem({
+  const _CategoryChip({
     required this.label,
     required this.icon,
     required this.color,
@@ -960,71 +1111,207 @@ class _CategoryPickItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      behavior: HitTestBehavior.opaque,
-      child: SizedBox(
-        width: 68,
-        child: Column(
-          children: [
-            AnimatedContainer(
-              duration: const Duration(milliseconds: 220),
-              curve: Curves.easeOutCubic,
-              width: 52,
-              height: 52,
-              decoration: BoxDecoration(
-                color: color.withValues(alpha: selected ? 0.22 : (context.isDark ? 0.10 : 0.08)),
-                borderRadius: BorderRadius.circular(Radii.md),
-                border: Border.all(
-                  color: selected ? color : Colors.transparent,
-                  width: selected ? 1.5 : 1,
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: label,
+      child: GestureDetector(
+        onTap: onTap,
+        behavior: HitTestBehavior.opaque,
+        child: SizedBox(
+          width: 60,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 38,
+                height: 38,
+                decoration: BoxDecoration(
+                  color: color.withValues(alpha: selected ? 0.22 : (context.isDark ? 0.10 : 0.08)),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(
+                    color: selected ? color.withValues(alpha: 0.9) : Colors.transparent,
+                    width: 1.5,
+                  ),
+                ),
+                child: Icon(icon, size: 19, color: color),
+              ),
+              const SizedBox(height: 5),
+              Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.center,
+                style: context.texts.labelSmall?.copyWith(
+                  fontSize: 10,
+                  height: 1.15,
+                  letterSpacing: 0,
+                  color: selected ? context.colors.onSurface : context.colors.onSurfaceVariant,
+                  fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
                 ),
               ),
-              child: Icon(icon, size: 24, color: color),
-            ),
-            const SizedBox(height: 7),
-            Text(
-              label,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              textAlign: TextAlign.center,
-              style: context.texts.labelSmall?.copyWith(
-                fontSize: 10.5,
-                height: 1.2,
-                color: selected ? context.colors.onSurface : context.colors.onSurfaceVariant,
-                fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
-              ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
   }
 }
 
-class _CategoryHint extends StatelessWidget {
-  final String categoryId;
-  final bool visible;
-  const _CategoryHint({required this.categoryId, required this.visible});
+class _ReceiptRow extends StatelessWidget {
+  final String? photoPath;
+  final VoidCallback onPick;
+  final VoidCallback onRemove;
+
+  const _ReceiptRow({
+    required this.photoPath,
+    required this.onPick,
+    required this.onRemove,
+  });
 
   @override
   Widget build(BuildContext context) {
-    if (!visible) return const SizedBox.shrink();
-    final state = context.watch<AppState>();
-    final name = state.categoryName(categoryId);
     return Padding(
-      padding: const EdgeInsets.only(top: 8),
+      padding: const EdgeInsets.symmetric(vertical: 2),
       child: Row(
         children: [
-          Icon(Icons.auto_awesome_rounded, size: 13, color: MoneeColors.amber),
-          const SizedBox(width: 6),
           Expanded(
-            child: Text(
-              'Categorised as $name · type a title and Monee suggests a category automatically',
-              style: context.texts.bodySmall?.copyWith(fontSize: 11.5),
+            child: Material(
+              color: Colors.transparent,
+              child: InkWell(
+                borderRadius: BorderRadius.circular(Radii.sm),
+                onTap: () {
+                  Haptics.tap();
+                  onPick();
+                },
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 2),
+                  child: Row(
+                    children: [
+                      if (photoPath == null)
+                        Icon(Icons.receipt_long_rounded, size: 18, color: context.colors.onSurfaceVariant)
+                      else
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(6),
+                          child: Image.file(
+                            File(photoPath!),
+                            width: 26,
+                            height: 26,
+                            fit: BoxFit.cover,
+                            errorBuilder: (_, __, ___) => Icon(
+                              Icons.broken_image_rounded,
+                              size: 18,
+                              color: context.colors.onSurfaceVariant,
+                            ),
+                          ),
+                        ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Text(
+                          photoPath == null ? 'Add receipt photo' : 'Receipt photo attached',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: context.texts.labelMedium?.copyWith(
+                            color: context.colors.onSurface,
+                            fontWeight: FontWeight.w500,
+                            fontSize: 13,
+                          ),
+                        ),
+                      ),
+                      Icon(
+                        photoPath == null ? Icons.chevron_right_rounded : Icons.swap_horiz_rounded,
+                        size: 18,
+                        color: context.colors.onSurfaceVariant.withValues(alpha: 0.7),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
             ),
           ),
+          if (photoPath != null)
+            IconButton(
+              tooltip: 'Remove photo',
+              onPressed: () {
+                Haptics.tap();
+                onRemove();
+              },
+              icon: Icon(Icons.close_rounded, size: 17, color: context.colors.onSurfaceVariant),
+              padding: EdgeInsets.zero,
+              constraints: const BoxConstraints(minWidth: 34, minHeight: 34),
+            ),
         ],
+      ),
+    );
+  }
+}
+
+class _SheetOption extends StatelessWidget {
+  final IconData icon;
+  final Color color;
+  final String title;
+  final String subtitle;
+  final bool selected;
+  final VoidCallback onTap;
+
+  const _SheetOption({
+    required this.icon,
+    required this.color,
+    required this.title,
+    required this.subtitle,
+    required this.selected,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: selected ? color.withValues(alpha: context.isDark ? 0.16 : 0.09) : context.softSurface,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(Radii.md),
+        side: BorderSide(color: selected ? color.withValues(alpha: 0.45) : context.hairline),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: () {
+          Haptics.tap();
+          onTap();
+        },
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
+          child: Row(
+            children: [
+              Container(
+                width: 36,
+                height: 36,
+                decoration: BoxDecoration(
+                  color: color.withValues(alpha: 0.14),
+                  borderRadius: BorderRadius.circular(11),
+                ),
+                child: Icon(icon, size: 19, color: color),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      style: context.texts.titleSmall?.copyWith(fontSize: 14, fontWeight: FontWeight.w600),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(subtitle, style: context.texts.bodySmall?.copyWith(fontSize: 11.5)),
+                  ],
+                ),
+              ),
+              if (selected)
+                Padding(
+                  padding: const EdgeInsets.only(left: 8),
+                  child: Icon(Icons.check_circle_rounded, size: 19, color: color),
+                ),
+            ],
+          ),
+        ),
       ),
     );
   }
@@ -1041,31 +1328,35 @@ class _TapField extends StatelessWidget {
   Widget build(BuildContext context) {
     return Material(
       color: Colors.transparent,
-      borderRadius: BorderRadius.circular(14),
+      borderRadius: BorderRadius.circular(Radii.sm),
       child: InkWell(
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(Radii.sm),
         onTap: () {
           Haptics.tap();
           onTap();
         },
         child: Container(
-          height: 48,
-          padding: const EdgeInsets.symmetric(horizontal: 12),
+          height: 42,
+          padding: const EdgeInsets.symmetric(horizontal: 10),
           decoration: BoxDecoration(
             color: context.isDark ? Colors.white.withValues(alpha: 0.055) : Colors.white.withValues(alpha: 0.8),
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: context.colors.outline.withValues(alpha: 0.4)),
+            borderRadius: BorderRadius.circular(Radii.sm),
+            border: Border.all(color: context.hairline),
           ),
           child: Row(
             children: [
-              Icon(icon, size: 17, color: context.colors.onSurfaceVariant),
-              const SizedBox(width: 8),
+              Icon(icon, size: 16, color: context.colors.onSurfaceVariant),
+              const SizedBox(width: 7),
               Expanded(
                 child: Text(
                   label,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: context.texts.labelMedium?.copyWith(color: context.colors.onSurface, fontWeight: FontWeight.w700),
+                  style: context.texts.labelMedium?.copyWith(
+                    color: context.colors.onSurface,
+                    fontWeight: FontWeight.w600,
+                    fontSize: 12.5,
+                  ),
                 ),
               ),
             ],

@@ -13,6 +13,7 @@ import '../screens/transaction_editor.dart';
 import '../theme/ambient_background.dart';
 import '../theme/app_theme.dart';
 import 'recede_route.dart';
+import 'ui.dart';
 
 class MoneeShell extends StatefulWidget {
   const MoneeShell({super.key});
@@ -106,6 +107,7 @@ class _MoneeShellState extends State<MoneeShell>
   Widget build(BuildContext context) {
     final bottomInset = MediaQuery.paddingOf(context).bottom;
     final showAdd = _index != 4;
+    final demoMode = context.select<AppState, bool>((s) => s.settings.demoMode);
 
     return AmbientBackground(
       child: RecedeOnPush(
@@ -138,6 +140,13 @@ class _MoneeShellState extends State<MoneeShell>
                     ),
                   ),
                 ),
+                // Way out of the sample data, floating opposite the add button.
+                if (demoMode)
+                  Positioned(
+                    left: 20,
+                    bottom: bottomInset + 105,
+                    child: const _ExitDemoButton(),
+                  ),
                 // Add button above the dock.
                 Positioned(
                   right: 20,
@@ -164,6 +173,76 @@ class _MoneeShellState extends State<MoneeShell>
                   ),
                 ),
               ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _ExitDemoButton extends StatelessWidget {
+  const _ExitDemoButton();
+
+  Future<void> _confirmExit(BuildContext context) async {
+    final ok = await showConfirmDialog(
+      context,
+      title: 'Exit demo mode?',
+      message: 'This removes the sample accounts, transactions, budgets, goals and receipts, then takes you back to onboarding.',
+      confirmLabel: 'Exit demo',
+      danger: true,
+    );
+    if (!ok || !context.mounted) return;
+    Haptics.medium();
+    await context.read<AppState>().exitDemoMode();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    final glassOn = context.select<AppState, bool>((s) => s.settings.glass);
+    final dark = context.isDark;
+    final radius = BorderRadius.circular(Radii.pill);
+    final fill = glassOn
+        ? (dark ? const Color(0xF21E2226) : const Color(0xF7FFFFFF))
+        : context.softSurface;
+    return Semantics(
+      button: true,
+      label: 'Exit demo mode',
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          borderRadius: radius,
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: dark ? 0.28 : 0.08),
+              blurRadius: 16,
+              offset: const Offset(0, 4),
+            ),
+          ],
+        ),
+        child: Material(
+          color: fill,
+          shape: StadiumBorder(side: BorderSide(color: colors.primary.withValues(alpha: 0.35))),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            customBorder: const StadiumBorder(),
+            onTap: () => _confirmExit(context),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(Icons.logout_rounded, size: 16, color: colors.primary),
+                  const SizedBox(width: 6),
+                  Text(
+                    'Exit demo',
+                    style: context.texts.labelMedium?.copyWith(
+                      color: colors.onSurface,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
         ),

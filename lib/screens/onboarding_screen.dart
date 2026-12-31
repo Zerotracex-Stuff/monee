@@ -50,7 +50,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         await state.loadDemoData();
       } else {
         await state.seedDefaults();
-        await state.updateSettings(state.settings.copyWith(onboardingDone: true));
+        await state.updateSettings(state.settings.copyWith(onboardingDone: true, demoMode: false));
       }
     } finally {
       if (mounted) setState(() => _busy = false);
