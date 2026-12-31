@@ -249,6 +249,12 @@ class _TransactionDetailScreenState extends State<TransactionDetailScreen> {
                           children: [
                             TxTypeBadge(tx.type),
                             if (!tx.isPaid) const TagBadge(label: 'Unpaid', color: MoneeColors.amber, icon: Icons.schedule_rounded),
+                            if (tx.excludeFromBudget)
+                              const TagBadge(
+                                label: 'Excluded from budgets',
+                                color: MoneeColors.slate,
+                                icon: Icons.filter_alt_off_rounded,
+                              ),
                             if (tx.recurrence != Recurrence.none)
                               TagBadge(
                                 label: tx.interval > 1 ? 'Every ${tx.interval} ${tx.recurrence.label.toLowerCase()}' : tx.recurrence.label,

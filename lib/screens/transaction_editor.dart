@@ -59,6 +59,7 @@ class _TransactionEditorScreenState extends State<TransactionEditorScreen> {
   DateTime? _endDate;
   String? _photoPath;
   String? _originalPhotoPath;
+  bool _excludeFromBudget = false;
   bool _categoryTouched = false;
 
   static const _primaryTypes = [TxType.expense, TxType.income, TxType.transfer];
@@ -85,6 +86,7 @@ class _TransactionEditorScreenState extends State<TransactionEditorScreen> {
       _endDate = tx.endDate;
       _photoPath = tx.photoPath;
       _originalPhotoPath = tx.photoPath;
+      _excludeFromBudget = tx.excludeFromBudget;
       _categoryTouched = true;
       _toAccountId = state.accounts.isNotEmpty
           ? state.accounts.firstWhere((a) => a.id != tx.accountId, orElse: () => state.accounts.first).id
@@ -571,6 +573,7 @@ class _TransactionEditorScreenState extends State<TransactionEditorScreen> {
         goalId: existing?.goalId,
         goalContribution: existing?.goalContribution ?? false,
         linkedId: existing?.linkedId,
+        excludeFromBudget: _excludeFromBudget,
       );
       await state.saveTransaction(tx);
       Haptics.success();
@@ -606,6 +609,10 @@ class _TransactionEditorScreenState extends State<TransactionEditorScreen> {
         _type == TxType.subscription ||
         _type == TxType.repetitive;
     final showPaid = (_type != TxType.expense && _type != TxType.income && _type != TxType.transfer) || _editing;
+    final showBudgetExclusion = _type == TxType.expense ||
+        _type == TxType.upcoming ||
+        _type == TxType.subscription ||
+        _type == TxType.repetitive;
     final positive = _type == TxType.income || _type == TxType.debt;
     final repeatValue = _recurrence == Recurrence.none
         ? 'One time'
@@ -991,6 +998,51 @@ class _TransactionEditorScreenState extends State<TransactionEditorScreen> {
                                 onChanged: (value) {
                                   Haptics.tap();
                                   setState(() => _isPaid = value);
+                                },
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+
+                      if (showBudgetExclusion) ...[
+                        _Hairline(),
+                        Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 2),
+                          child: Row(
+                            children: [
+                              Icon(
+                                Icons.filter_alt_off_rounded,
+                                size: 18,
+                                color: context.colors.onSurfaceVariant,
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      'Exclude from budgets',
+                                      style: context.texts.labelMedium?.copyWith(
+                                        color: context.colors.onSurface,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 1),
+                                    Text(
+                                      'Keeps this entry out of budget spending and safe to spend',
+                                      maxLines: 2,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: context.texts.bodySmall?.copyWith(fontSize: 11.5),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              Switch(
+                                value: _excludeFromBudget,
+                                onChanged: (value) {
+                                  Haptics.tap();
+                                  setState(() => _excludeFromBudget = value);
                                 },
                               ),
                             ],

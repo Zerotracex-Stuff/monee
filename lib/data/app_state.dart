@@ -842,18 +842,73 @@ class AppState extends ChangeNotifier {
     return false;
   }
 
-  /// Total money left across every active budget for its current period.
-  double get budgetRemainingThisPeriod {
+  int _daysLeftInRange(DateTimeRange range, DateTime today) =>
+      daysLeftInPeriod(start: range.start, end: range.end, today: today);
+
+  /// Unpaid expenses that match [budget] and fall from [start] (inclusive)
+  /// up to [end] (exclusive). Uses the same matching rules as spent, but for
+  /// entries that have not been paid yet.
+  double _unpaidBillsForBudget(Budget budget, DateTime start, DateTime end) {
+    var total = 0.0;
+    for (final tx in transactions) {
+      if (tx.isPaid || tx.excludeFromBudget || tx.amount >= 0) continue;
+      if (tx.categoryId == kBalanceCategory || tx.categoryId == kTransferCategory) continue;
+      if (tx.type == TxType.transfer || tx.type == TxType.credit || tx.type == TxType.debt) continue;
+      if (budget.accountId != null && tx.accountId != budget.accountId) continue;
+      if (budget.categoryIds.isNotEmpty) {
+        final top = topCategoryId(tx.categoryId);
+        if (!budget.categoryIds.contains(tx.categoryId) && !budget.categoryIds.contains(top)) continue;
+      }
+      final day = dateOnly(tx.date);
+      if (day.isBefore(start) || !day.isBefore(end)) continue;
+      total += -tx.amount;
+    }
+    return total;
+  }
+
+  /// One allowance per active budget, calculated against that budget's own
+  /// current period (weekly budgets use days left in the week and bills due
+  /// before the week ends, monthly budgets use the month, and so on).
+  List<BudgetAllowance> get safeToSpendBreakdown {
     final now = DateTime.now();
-    var remaining = 0.0;
+    final today = dateOnly(now);
+    final entries = <BudgetAllowance>[];
     for (final b in budgets) {
       if (b.archived) continue;
       final range = budgetRange(b, now);
       if (now.isBefore(range.start) || !now.isBefore(range.end)) continue;
       final left = budgetEffectiveAmount(b, now) - budgetSpent(b, now);
-      if (left > 0) remaining += left;
+      entries.add(
+        computeBudgetAllowance(
+          budgetId: b.id,
+          name: b.name,
+          period: b.period,
+          budgetRemaining: left,
+          billsDue: _unpaidBillsForBudget(b, today, range.end),
+          daysLeft: _daysLeftInRange(range, today),
+        ),
+      );
+    }
+    return entries;
+  }
+
+  /// Total money left across every active budget for its current period.
+  double get budgetRemainingThisPeriod {
+    var remaining = 0.0;
+    for (final entry in safeToSpendBreakdown) {
+      remaining += entry.available;
     }
     return remaining;
+  }
+
+  /// Bills reserved inside each active budget's current period, summed over
+  /// the budgets that will pay them.
+  double get upcomingBillsInBudgetPeriods {
+    var total = 0.0;
+    for (final entry in safeToSpendBreakdown) {
+      total += entry.billsDue;
+    }
+    return total;
   }
 
   int get daysLeftInMonth {
@@ -880,16 +935,10 @@ class AppState extends ChangeNotifier {
     return total;
   }
 
-  /// What can be spent per remaining day of the month without breaking
-  /// budgets, after reserving for unpaid bills due this month.
-  double get safeToSpendToday {
-    if (!hasActiveBudgets) return 0;
-    return dailySafeToSpend(
-      budgetRemaining: budgetRemainingThisPeriod,
-      upcomingBills: upcomingUnpaidBeforeMonthEnd,
-      daysLeft: daysLeftInMonth,
-    );
-  }
+  /// What can be spent per remaining day without breaking budgets. Every
+  /// active budget contributes its own daily allowance for its own period,
+  /// after reserving unpaid bills due before that period ends.
+  double get safeToSpendToday => totalDailyAllowance(safeToSpendBreakdown);
 
   /// Scheduled outflows/inflows for the next [days] days: unpaid entries plus
   /// projected occurrences of recurring transactions.
@@ -1066,6 +1115,7 @@ class AppState extends ChangeNotifier {
 
   bool _txMatchesBudget(Tx tx, Budget budget) {
     if (!tx.isPaid) return false;
+    if (tx.excludeFromBudget) return false;
     if (tx.categoryId == kBalanceCategory) return false;
     if (tx.amount >= 0) return false;
     if (tx.type == TxType.transfer || tx.type == TxType.credit || tx.type == TxType.debt) return false;

@@ -1,3 +1,5 @@
+import 'models.dart';
+
 /// One scheduled money movement used by the cash-flow forecast.
 class CashFlowItem {
   final DateTime date;
@@ -18,6 +20,82 @@ double dailySafeToSpend({
   if (left <= 0) return 0;
   if (daysLeft <= 0) return left;
   return left / daysLeft;
+}
+
+/// One active budget's allowance for its own current period.
+class BudgetAllowance {
+  final String budgetId;
+  final String name;
+  final BudgetPeriod period;
+  final double budgetRemaining;
+  final double billsDue;
+  final int daysLeft;
+  final double daily;
+
+  const BudgetAllowance({
+    required this.budgetId,
+    required this.name,
+    required this.period,
+    required this.budgetRemaining,
+    required this.billsDue,
+    required this.daysLeft,
+    required this.daily,
+  });
+
+  /// Leftover money, ignoring overspent budgets that would otherwise drag
+  /// other budgets down.
+  double get available => budgetRemaining > 0 ? budgetRemaining : 0;
+}
+
+/// Builds one budget's daily allowance from its own current period, reserving
+/// only unpaid bills that match the budget and fall inside that period.
+BudgetAllowance computeBudgetAllowance({
+  required String budgetId,
+  required String name,
+  required BudgetPeriod period,
+  required double budgetRemaining,
+  required double billsDue,
+  required int daysLeft,
+}) {
+  final available = budgetRemaining > 0 ? budgetRemaining : 0.0;
+  return BudgetAllowance(
+    budgetId: budgetId,
+    name: name,
+    period: period,
+    budgetRemaining: budgetRemaining,
+    billsDue: billsDue,
+    daysLeft: daysLeft,
+    daily: dailySafeToSpend(
+      budgetRemaining: available,
+      upcomingBills: billsDue,
+      daysLeft: daysLeft,
+    ),
+  );
+}
+
+/// Sums each budget's own daily allowance (for example a weekly budget's
+/// allowance plus a monthly budget's allowance).
+double totalDailyAllowance(Iterable<BudgetAllowance> entries) {
+  var total = 0.0;
+  for (final entry in entries) {
+    total += entry.daily;
+  }
+  return total;
+}
+
+/// Number of days from [today] through the day before [end], counting today.
+/// Returns 0 when today is outside [start, end).
+int daysLeftInPeriod({
+  required DateTime start,
+  required DateTime end,
+  required DateTime today,
+}) {
+  final day = DateTime(today.year, today.month, today.day);
+  final s = DateTime(start.year, start.month, start.day);
+  final e = DateTime(end.year, end.month, end.day);
+  if (day.isBefore(s) || !day.isBefore(e)) return 0;
+  final left = e.difference(day).inDays;
+  return left < 1 ? 1 : left;
 }
 
 /// Projects the balance for today and each of the following [days] days.

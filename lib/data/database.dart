@@ -19,7 +19,7 @@ class DatabaseService {
     final path = p.join(dir, 'monee.db');
     _db = await openDatabase(
       path,
-      version: 1,
+      version: 2,
       onCreate: (db, version) async {
         await db.execute('''
           CREATE TABLE accounts (
@@ -65,7 +65,8 @@ class DatabaseService {
             photoPath TEXT,
             goalId TEXT,
             goalContribution INTEGER NOT NULL,
-            linkedId TEXT
+            linkedId TEXT,
+            excludeFromBudget INTEGER NOT NULL DEFAULT 0
           )
         ''');
         await db.execute('''
@@ -151,6 +152,11 @@ class DatabaseService {
         await db.execute('CREATE INDEX idx_tx_date ON transactions(date)');
         await db.execute('CREATE INDEX idx_tx_account ON transactions(accountId)');
         await db.execute('CREATE INDEX idx_tx_category ON transactions(categoryId)');
+      },
+      onUpgrade: (db, oldVersion, newVersion) async {
+        if (oldVersion < 2) {
+          await db.execute('ALTER TABLE transactions ADD COLUMN excludeFromBudget INTEGER NOT NULL DEFAULT 0');
+        }
       },
     );
   }

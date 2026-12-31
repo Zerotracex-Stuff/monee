@@ -268,6 +268,8 @@ class Tx {
   final String? goalId;
   final bool goalContribution;
   final String? linkedId;
+  /// When true the transaction is left out of every budget's spending.
+  final bool excludeFromBudget;
 
   const Tx({
     required this.id,
@@ -288,6 +290,7 @@ class Tx {
     this.goalId,
     required this.goalContribution,
     this.linkedId,
+    this.excludeFromBudget = false,
   });
 
   bool get isIncome => amount >= 0;
@@ -311,6 +314,7 @@ class Tx {
     Object? goalId = kUnset,
     bool? goalContribution,
     Object? linkedId = kUnset,
+    bool? excludeFromBudget,
   }) =>
       Tx(
         id: id ?? this.id,
@@ -331,6 +335,7 @@ class Tx {
         goalId: goalId == kUnset ? this.goalId : goalId as String?,
         goalContribution: goalContribution ?? this.goalContribution,
         linkedId: linkedId == kUnset ? this.linkedId : linkedId as String?,
+        excludeFromBudget: excludeFromBudget ?? this.excludeFromBudget,
       );
 
   Map<String, Object?> toMap() => {
@@ -352,6 +357,7 @@ class Tx {
         'goalId': goalId,
         'goalContribution': goalContribution ? 1 : 0,
         'linkedId': linkedId,
+        'excludeFromBudget': excludeFromBudget ? 1 : 0,
       };
 
   factory Tx.fromMap(Map<String, dynamic> m) => Tx(
@@ -374,6 +380,7 @@ class Tx {
         goalId: m['goalId'] as String?,
         goalContribution: (m['goalContribution'] as num?)?.toInt() == 1,
         linkedId: m['linkedId'] as String?,
+        excludeFromBudget: (m['excludeFromBudget'] as num?)?.toInt() == 1,
       );
 }
 

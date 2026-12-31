@@ -164,6 +164,8 @@ jobs:
             echo "Offline-first personal finance app built with Flutter."
             echo
             echo "### What's new"
+            echo "- **Safe to spend follows each budget's period:** weekly budgets now use days left in the current week and bills due before the week ends; monthly, yearly, daily and custom budgets use their own periods too. Mixed periods add each budget's allowance, with a per-budget breakdown in the Cash flow sheet."
+            echo "- **Exclude transactions from budgets:** turn on Exclude from budgets in the transaction editor to keep an entry out of budget spending, rollover and safe to spend while it still affects your balance, insights and forecast. Details shows an Excluded from budgets badge."
             echo "- **Account balances on Home:** a horizontally scrolling row of balance cards for each account now sits under Total balance. Each card shows the account icon, name, balance and currency (and respects Hide amounts); tap to open Accounts."
             echo "- **Customize Home:** tap the tune button in the Home header or Settings -> Customize Home to turn any section on or off, drag sections into your own order, and choose which accounts count in Total balance and which appear in the account strip. The home-screen widget uses the same customized total."
             echo "- **Redesigned floating sheets:** adding or editing a transaction, transaction details and Accounts now arrive as true bottom-anchored sheets with a drag handle and rounded top, while the app recedes behind them; sheet pages sit on plain paper instead of showing a nested ambient glow."

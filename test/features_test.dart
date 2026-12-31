@@ -12,6 +12,87 @@ void main() {
     expect(dailySafeToSpend(budgetRemaining: 500, upcomingBills: 0, daysLeft: 0), 500);
   });
 
+  test('days left in period counts today and stops at the period end', () {
+    final today = DateTime(2026, 3, 11);
+    expect(
+      daysLeftInPeriod(start: DateTime(2026, 3, 9), end: DateTime(2026, 3, 16), today: today),
+      5,
+    );
+    expect(
+      daysLeftInPeriod(start: DateTime(2026, 3, 9), end: DateTime(2026, 3, 16), today: DateTime(2026, 3, 15)),
+      1,
+    );
+    expect(
+      daysLeftInPeriod(start: DateTime(2026, 3, 9), end: DateTime(2026, 3, 16), today: DateTime(2026, 3, 16)),
+      0,
+    );
+    expect(
+      daysLeftInPeriod(start: DateTime(2026, 3, 1), end: DateTime(2026, 4, 1), today: DateTime(2026, 3, 30)),
+      2,
+    );
+  });
+
+  test('budget allowance follows each budget period and sums across periods', () {
+    final weekly = computeBudgetAllowance(
+      budgetId: 'w',
+      name: 'Groceries',
+      period: BudgetPeriod.weekly,
+      budgetRemaining: 500,
+      billsDue: 100,
+      daysLeft: 5,
+    );
+    expect(weekly.available, 500);
+    expect(weekly.daily, 80);
+
+    final monthly = computeBudgetAllowance(
+      budgetId: 'm',
+      name: 'Rent & bills',
+      period: BudgetPeriod.monthly,
+      budgetRemaining: 1200,
+      billsDue: 300,
+      daysLeft: 10,
+    );
+    expect(monthly.daily, 90);
+    expect(totalDailyAllowance([weekly, monthly]), 170);
+
+    final overspent = computeBudgetAllowance(
+      budgetId: 'o',
+      name: 'Coffee',
+      period: BudgetPeriod.weekly,
+      budgetRemaining: -40,
+      billsDue: 0,
+      daysLeft: 4,
+    );
+    expect(overspent.available, 0);
+    expect(overspent.daily, 0);
+  });
+
+  test('transaction exclude from budget flag round trips', () {
+    final now = DateTime(2026, 3, 11, 9, 30);
+    final tx = Tx(
+      id: 't1',
+      title: 'Reimbursed dinner',
+      amount: -40,
+      categoryId: 'food',
+      accountId: 'a1',
+      note: '',
+      date: now,
+      createdAt: now,
+      updatedAt: now,
+      isPaid: true,
+      type: TxType.expense,
+      recurrence: Recurrence.none,
+      interval: 1,
+      goalContribution: false,
+      excludeFromBudget: true,
+    );
+    final restored = Tx.fromMap(tx.toMap());
+    expect(restored.excludeFromBudget, isTrue);
+    expect(tx.copyWith(excludeFromBudget: false).excludeFromBudget, isFalse);
+    final legacy = Map<String, dynamic>.from(tx.toMap())..remove('excludeFromBudget');
+    expect(Tx.fromMap(legacy).excludeFromBudget, isFalse);
+  });
+
   test('forecast applies items on their day including today', () {
     final today = DateTime(2026, 3, 10);
     final points = buildForecastBalances(
