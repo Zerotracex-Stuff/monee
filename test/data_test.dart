@@ -12,7 +12,7 @@ void main() {
       expect(kFallbackRates['USD'], 1.0);
       expect(kFallbackRates.containsKey('EUR'), isTrue);
       expect(currencySymbol('USD'), r'$');
-      expect(currencyName('EUR'), 'Euro');
+      expect(currencyName('EUR'), 'Euro (EUR)');
     });
   });
 
