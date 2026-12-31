@@ -1764,6 +1764,7 @@ class AppState extends ChangeNotifier {
         pinHash: pin,
         pinEnabled: pinOn,
       );
+      SecurityService.instance.setSecureScreen(false);
       await _persistSettings();
     } else if (settings.hiddenAccountIds.isNotEmpty) {
       settings = settings.copyWith(hiddenAccountIds: const []);

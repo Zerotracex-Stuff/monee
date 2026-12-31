@@ -281,7 +281,7 @@ class MainActivity : FlutterActivity() {
                 when (call.method) {
                     "requestPermission" -> requestNotificationPermission(result)
                     "sync" -> {
-                        val reminders = call.argument<List<Map<*, *>>>("reminders") ?: emptyList()
+                        val reminders = call.argument<List<Map<String, Any?>>>("reminders") ?: emptyList()
                         ReminderScheduler.sync(this, reminders)
                         result.success(null)
                     }

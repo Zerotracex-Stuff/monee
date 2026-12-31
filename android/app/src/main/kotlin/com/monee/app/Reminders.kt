@@ -32,7 +32,7 @@ object ReminderScheduler {
     private const val PREFS = "monee_reminders"
     private const val KEY_ITEMS = "items"
 
-    fun sync(context: Context, raw: List<Map<*, *>>) {
+    fun sync(context: Context, raw: List<Map<String, Any?>>) {
         val manager = context.getSystemService(Context.ALARM_SERVICE) as? AlarmManager
         for (old in load(context)) cancel(context, manager, old.id)
         val now = System.currentTimeMillis()
