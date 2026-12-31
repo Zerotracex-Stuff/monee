@@ -930,7 +930,7 @@ class _EditorCard extends StatelessWidget {
             children: [
               Icon(icon, size: 16, color: context.colors.onSurfaceVariant),
               const SizedBox(width: 8),
-              Text(title.toUpperCase(), style: context.texts.labelSmall?.copyWith(letterSpacing: 0.9)),
+              Text(title, style: context.texts.labelSmall),
               const Spacer(),
               if (trailing != null) trailing!,
             ],
@@ -973,15 +973,12 @@ class _CategoryPickItem extends StatelessWidget {
               width: 52,
               height: 52,
               decoration: BoxDecoration(
-                color: color.withValues(alpha: selected ? 0.28 : (context.isDark ? 0.14 : 0.12)),
-                borderRadius: BorderRadius.circular(18),
+                color: color.withValues(alpha: selected ? 0.22 : (context.isDark ? 0.10 : 0.08)),
+                borderRadius: BorderRadius.circular(Radii.md),
                 border: Border.all(
-                  color: selected ? color : color.withValues(alpha: 0.22),
-                  width: selected ? 2 : 1,
+                  color: selected ? color : Colors.transparent,
+                  width: selected ? 1.5 : 1,
                 ),
-                boxShadow: selected
-                    ? [BoxShadow(color: color.withValues(alpha: 0.32), blurRadius: 14, offset: const Offset(0, 5))]
-                    : null,
               ),
               child: Icon(icon, size: 24, color: color),
             ),

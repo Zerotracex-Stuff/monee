@@ -276,7 +276,7 @@ class _OverviewStat extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(label.toUpperCase(), style: context.texts.labelSmall?.copyWith(fontSize: 10, letterSpacing: 0.8)),
+        Text(label, style: context.texts.labelSmall?.copyWith(fontSize: 11)),
         const SizedBox(height: 4),
         FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: child),
       ],

@@ -48,7 +48,7 @@ class HomeTab extends StatelessWidget {
     final savingsRate = income > 0 ? (income - expense) / income : 0.0;
     final spendChange = prevExpense > 0 ? (expense - prevExpense) / prevExpense : null;
 
-    // Daily expense trend for the last 14 days in the hero card.
+    // Daily expense trend for the last 14 days, drawn only when real data exists.
     final spark = List<double>.filled(14, 0);
     for (final tx in state.transactions) {
       if (!tx.isPaid || tx.type == TxType.transfer || tx.amount >= 0) continue;
@@ -59,6 +59,7 @@ class HomeTab extends StatelessWidget {
         spark[13 - diff] += state.toBase(-tx.amount, currency);
       }
     }
+    final hasSpark = spark.any((v) => v > 0);
 
     final activeBudgets = state.budgets.where((b) => !b.archived).toList()
       ..sort((a, b) {
@@ -73,7 +74,6 @@ class HomeTab extends StatelessWidget {
     final unpaid = state.transactions.where((t) => !t.isPaid).toList()
       ..sort((a, b) => a.date.compareTo(b.date));
     final recent = state.transactions.take(5).toList();
-
     final topCategories = categoryTotals.entries.toList()..sort((a, b) => b.value.compareTo(a.value));
 
     final showBudgets = settings.homeSections['budgets'] ?? true;
@@ -81,34 +81,51 @@ class HomeTab extends StatelessWidget {
     final showGoals = settings.homeSections['goals'] ?? true;
     final showUpcoming = settings.homeSections['upcoming'] ?? true;
 
+    final rising = (spendChange ?? 0) > 0;
+    final comparison = spendChange == null
+        ? '${(savingsRate * 100).round()}% of income kept this month'
+        : spendChange <= 0
+            ? 'Spending ${(spendChange.abs() * 100).round()}% lower than last month'
+            : 'Spending ${(spendChange * 100).round()}% higher than last month';
+    final comparisonColor = spendChange == null || !rising
+        ? const Color(0xFF7EE6CC)
+        : const Color(0xFFE7B566);
+
     return ListView(
-      padding: EdgeInsets.fromLTRB(20, context.topInset + 12, 20, kDockClearance + context.bottomInset + 28),
+      padding: EdgeInsets.fromLTRB(20, context.topInset + 16, 20, kDockClearance + context.bottomInset + 28),
       children: [
-        // Greeting header
+        // Period header
         Row(
+          crossAxisAlignment: CrossAxisAlignment.center,
           children: [
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(_greeting(now), style: context.texts.bodyMedium?.copyWith(color: context.colors.onSurfaceVariant)),
-                  const SizedBox(height: 2),
                   Text(
-                    settings.name.trim().isEmpty ? 'Welcome to Monee' : 'Hey, ${settings.name.trim()}',
+                    state.formatMonthYear(now),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                     style: context.texts.headlineMedium,
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    settings.name.trim().isEmpty ? 'Your money this month' : '${settings.name.trim()}\u2019s money this month',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: context.texts.bodySmall,
                   ),
                 ],
               ),
             ),
             GlassIconButton(
-              icon: Icons.auto_awesome_rounded,
-              iconColor: Color(settings.accent),
+              icon: Icons.insights_outlined,
               tooltip: 'Insights',
               onTap: () => onOpenTab?.call(3),
             ),
-            const SizedBox(width: 10),
+            const SizedBox(width: 8),
             GlassIconButton(
-              icon: Icons.person_rounded,
+              icon: Icons.person_outline_rounded,
               tooltip: 'Settings',
               onTap: () => onOpenTab?.call(4),
             ),
@@ -116,202 +133,165 @@ class HomeTab extends StatelessWidget {
         ),
         const SizedBox(height: 20),
 
-        // Hero balance card
-        GlassCard(
-          radius: 30,
-          padding: EdgeInsets.zero,
-          gradient: const LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [Color(0xFF0D3038), Color(0xFF132348), Color(0xFF24184A)],
+        // Balance moment: one deep-ink ledger card holding the figure and the
+        // real 14-day spend line.
+        Container(
+          decoration: BoxDecoration(
+            color: MoneeColors.heroInk,
+            borderRadius: BorderRadius.circular(Radii.xl),
+            border: Border.all(color: Colors.white.withValues(alpha: 0.06)),
           ),
-          borderColor: Colors.white.withValues(alpha: 0.16),
-          boxShadow: [
-            BoxShadow(
-              color: const Color(0xFF0E2740).withValues(alpha: 0.45),
-              blurRadius: 34,
-              offset: const Offset(0, 16),
-            ),
-          ],
-          child: Stack(
+          padding: const EdgeInsets.fromLTRB(24, 20, 24, 24),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Positioned(
-                top: -70,
-                right: -50,
-                child: Container(
-                  width: 210,
-                  height: 210,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    gradient: RadialGradient(
-                      colors: [Color(settings.accent).withValues(alpha: 0.50), Color(settings.accent).withValues(alpha: 0.0)],
+              Row(
+                children: [
+                  const Expanded(
+                    child: Text(
+                      'Total balance',
+                      style: TextStyle(
+                        color: Color(0xB3F5F3EE),
+                        fontSize: 13,
+                        fontWeight: FontWeight.w500,
+                        letterSpacing: 0,
+                      ),
                     ),
                   ),
-                ),
-              ),
-              Positioned(
-                bottom: -80,
-                left: -30,
-                child: Container(
-                  width: 190,
-                  height: 190,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    gradient: RadialGradient(
-                      colors: [MoneeColors.indigo.withValues(alpha: 0.42), MoneeColors.indigo.withValues(alpha: 0.0)],
-                    ),
-                  ),
-                ),
-              ),
-              Padding(
-                padding: const EdgeInsets.all(24),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                          decoration: BoxDecoration(
-                            color: Colors.white.withValues(alpha: 0.10),
-                            borderRadius: BorderRadius.circular(Radii.pill),
-                            border: Border.all(color: Colors.white.withValues(alpha: 0.12)),
-                          ),
-                          child: const Text(
-                            'TOTAL BALANCE',
-                            style: TextStyle(
-                              color: Colors.white70,
-                              fontSize: 10,
-                              fontWeight: FontWeight.w800,
-                              letterSpacing: 1.1,
-                            ),
-                          ),
-                        ),
-                        const Spacer(),
-                        GestureDetector(
-                          onTap: () {
-                            Haptics.tap();
-                            state.updateSettings(settings.copyWith(hideAmounts: !settings.hideAmounts));
-                          },
-                          child: Container(
-                            width: 36,
-                            height: 36,
-                            decoration: BoxDecoration(
-                              color: Colors.white.withValues(alpha: 0.10),
-                              shape: BoxShape.circle,
-                            ),
-                            child: Icon(
-                              settings.hideAmounts ? Icons.visibility_off_rounded : Icons.visibility_rounded,
-                              size: 18,
-                              color: Colors.white70,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 14),
-                    FittedBox(
-                      fit: BoxFit.scaleDown,
-                      alignment: Alignment.centerLeft,
-                      child: MoneyText(
-                        state.totalBalanceBase,
-                        style: const TextStyle(
-                          fontFamily: 'Sora',
-                          fontSize: 38,
-                          fontWeight: FontWeight.w700,
-                          letterSpacing: -0.8,
-                          color: Colors.white,
+                  Semantics(
+                    button: true,
+                    label: settings.hideAmounts ? 'Show amounts' : 'Hide amounts',
+                    child: InkResponse(
+                      onTap: () {
+                        Haptics.tap();
+                        state.updateSettings(settings.copyWith(hideAmounts: !settings.hideAmounts));
+                      },
+                      radius: 22,
+                      child: SizedBox(
+                        width: 40,
+                        height: 40,
+                        child: Icon(
+                          settings.hideAmounts ? Icons.visibility_off_outlined : Icons.visibility_outlined,
+                          size: 19,
+                          color: const Color(0xB3F5F3EE),
                         ),
                       ),
                     ),
-                    const SizedBox(height: 8),
-                    Row(
-                      children: [
-                        Icon(
-                          (spendChange ?? 0) <= 0 ? Icons.trending_down_rounded : Icons.trending_up_rounded,
-                          size: 15,
-                          color: (spendChange ?? 0) <= 0 ? MoneeColors.mint : MoneeColors.amber,
-                        ),
-                        const SizedBox(width: 6),
-                        Expanded(
-                          child: Text(
-                            spendChange == null
-                                ? '${(savingsRate * 100).round()}% savings rate this month'
-                                : spendChange <= 0
-                                    ? 'Spending ${(spendChange.abs() * 100).round()}% lower than last month'
-                                    : 'Spending ${(spendChange * 100).round()}% higher than last month',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              color: (spendChange ?? 0) <= 0 ? MoneeColors.mint : MoneeColors.amber,
-                              fontSize: 12,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                        ),
-                        Text(
-                          settings.baseCurrency,
-                          style: TextStyle(color: Colors.white.withValues(alpha: 0.55), fontSize: 12, fontWeight: FontWeight.w700),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 6),
-                    Sparkline(
-                      values: spark.any((v) => v > 0) ? spark : const [4, 8, 6, 12, 9, 16, 13, 20, 15, 22, 18, 25, 21, 27],
-                      color: Colors.white.withValues(alpha: 0.9),
-                      height: 50,
-                      strokeWidth: 2.2,
-                    ),
-                    const SizedBox(height: 14),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: _HeroStat(
-                            icon: Icons.arrow_downward_rounded,
-                            label: 'Income',
-                            color: MoneeColors.mint,
-                            amount: income,
-                          ),
-                        ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: _HeroStat(
-                            icon: Icons.arrow_upward_rounded,
-                            label: 'Expenses',
-                            color: MoneeColors.pink,
-                            amount: expense,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
+                  ),
+                ],
+              ),
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
+                child: MoneyText(
+                  state.totalBalanceBase,
+                  style: const TextStyle(
+                    fontFamily: 'Sora',
+                    fontSize: 40,
+                    fontWeight: FontWeight.w600,
+                    letterSpacing: -1.0,
+                    color: MoneeColors.heroInkText,
+                  ),
                 ),
+              ),
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  Icon(
+                    spendChange == null
+                        ? Icons.savings_outlined
+                        : rising
+                            ? Icons.trending_up_rounded
+                            : Icons.trending_down_rounded,
+                    size: 16,
+                    color: comparisonColor,
+                  ),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: Text(
+                      comparison,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: comparisonColor,
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                  ),
+                  Text(
+                    settings.baseCurrency,
+                    style: TextStyle(
+                      color: Colors.white.withValues(alpha: 0.5),
+                      fontSize: 12,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                ],
+              ),
+              if (hasSpark) ...[
+                const SizedBox(height: 20),
+                Sparkline(
+                  values: spark,
+                  color: const Color(0xFF7EE6CC),
+                  height: 52,
+                  strokeWidth: 2,
+                ),
+              ],
+              const SizedBox(height: 20),
+              Container(height: 1, color: Colors.white.withValues(alpha: 0.10)),
+              const SizedBox(height: 16),
+              Row(
+                children: [
+                  Expanded(
+                    child: _HeroStat(label: 'Income', amount: income),
+                  ),
+                  Container(width: 1, height: 36, color: Colors.white.withValues(alpha: 0.10)),
+                  const SizedBox(width: 16),
+                  Expanded(
+                    child: _HeroStat(label: 'Expenses', amount: expense),
+                  ),
+                ],
               ),
             ],
           ),
         ),
 
-        // Quick snapshot strip
-        const SizedBox(height: 16),
+        // Two plain figures: net and accounts.
+        const SizedBox(height: 12),
         Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Expanded(
-              child: _MiniMetric(
-                icon: Icons.savings_rounded,
+              child: _FigureCard(
                 label: 'Net this month',
-                value: income - expense,
-                signed: true,
-                color: (income - expense) >= 0 ? MoneeColors.mint : MoneeColors.coral,
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: MoneyText(
+                    income - expense,
+                    compact: true,
+                    signed: true,
+                    style: context.texts.headlineSmall?.copyWith(
+                      color: (income - expense) >= 0 ? context.colors.onSurface : MoneeColors.coral,
+                    ),
+                  ),
+                ),
+                caption: savingsRate >= 0
+                    ? '${(savingsRate * 100).round()}% of income kept'
+                    : 'More spent than earned',
               ),
             ),
             const SizedBox(width: 12),
             Expanded(
-              child: _MiniMetric(
-                icon: Icons.account_balance_wallet_rounded,
+              child: _FigureCard(
                 label: 'Accounts',
-                value: null,
-                text: '${state.accounts.where((a) => !a.archived).length} active',
-                color: MoneeColors.sky,
+                child: Text(
+                  '${state.accounts.where((a) => !a.archived).length}',
+                  maxLines: 1,
+                  style: context.texts.headlineSmall,
+                ),
+                caption: 'Active accounts',
               ),
             ),
           ],
@@ -321,7 +301,9 @@ class HomeTab extends StatelessWidget {
         if (showBudgets) ...[
           SectionHeader(
             title: 'Budgets',
-            subtitle: activeBudgets.isEmpty ? 'Keep spending on track' : '${activeBudgets.length} active · ${state.formatMonthYear(now)}',
+            subtitle: activeBudgets.isEmpty
+                ? 'Nothing tracked yet'
+                : '${activeBudgets.length} active · ${state.formatMonthYear(now)}',
             actionLabel: activeBudgets.isEmpty ? null : 'See all',
             onAction: () => onOpenTab?.call(2),
           ),
@@ -331,26 +313,27 @@ class HomeTab extends StatelessWidget {
                 Haptics.tap();
                 onOpenTab?.call(2);
               },
-              padding: const EdgeInsets.all(18),
+              radius: Radii.lg,
+              padding: const EdgeInsets.all(16),
               child: Row(
                 children: [
                   Container(
-                    width: 46,
-                    height: 46,
+                    width: 40,
+                    height: 40,
                     decoration: BoxDecoration(
-                      color: MoneeColors.mint.withValues(alpha: 0.16),
-                      borderRadius: BorderRadius.circular(15),
+                      color: context.mutedSurface,
+                      borderRadius: BorderRadius.circular(Radii.sm),
                     ),
-                    child: const Icon(Icons.donut_large_rounded, color: MoneeColors.mintDeep),
+                    child: Icon(Icons.donut_large_outlined, size: 20, color: context.colors.onSurfaceVariant),
                   ),
-                  const SizedBox(width: 14),
+                  const SizedBox(width: 12),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text('Create your first budget', style: context.texts.titleSmall),
                         const SizedBox(height: 2),
-                        Text('Set a monthly limit and track category limits in real time.', style: context.texts.bodySmall),
+                        Text('Set a monthly limit and track it by category.', style: context.texts.bodySmall),
                       ],
                     ),
                   ),
@@ -360,12 +343,12 @@ class HomeTab extends StatelessWidget {
             )
           else
             SizedBox(
-              height: 150,
+              height: 148,
               child: ListView.separated(
                 scrollDirection: Axis.horizontal,
                 clipBehavior: Clip.none,
                 itemCount: activeBudgets.length,
-                separatorBuilder: (_, __) => const SizedBox(width: 12),
+                separatorBuilder: (_, _) => const SizedBox(width: 12),
                 itemBuilder: (context, index) {
                   final budget = activeBudgets[index];
                   final spent = state.budgetSpent(budget, now);
@@ -373,9 +356,9 @@ class HomeTab extends StatelessWidget {
                   final color = Color(budget.color);
                   final over = spent > budget.amount;
                   return SizedBox(
-                    width: 250,
+                    width: 248,
                     child: GlassCard(
-                      radius: 24,
+                      radius: Radii.lg,
                       padding: const EdgeInsets.all(16),
                       onTap: () {
                         Haptics.tap();
@@ -389,21 +372,28 @@ class HomeTab extends StatelessWidget {
                           Row(
                             children: [
                               Container(
-                                width: 36,
-                                height: 36,
+                                width: 32,
+                                height: 32,
                                 decoration: BoxDecoration(
-                                  color: color.withValues(alpha: 0.18),
-                                  borderRadius: BorderRadius.circular(12),
+                                  color: color.withValues(alpha: 0.14),
+                                  borderRadius: BorderRadius.circular(Radii.sm),
                                 ),
-                                child: Icon(iconFor(budget.icon), size: 19, color: color),
+                                child: Icon(iconFor(budget.icon), size: 18, color: color),
                               ),
                               const SizedBox(width: 10),
                               Expanded(
-                                child: Text(budget.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: context.texts.titleSmall),
+                                child: Text(
+                                  budget.name,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: context.texts.titleSmall,
+                                ),
                               ),
                               Text(
                                 '${(progress * 100).clamp(0, 999).round()}%',
-                                style: context.texts.labelMedium?.copyWith(color: over ? MoneeColors.coral : color, fontWeight: FontWeight.w800),
+                                style: context.texts.labelMedium?.copyWith(
+                                  color: over ? MoneeColors.coral : context.colors.onSurfaceVariant,
+                                ),
                               ),
                             ],
                           ),
@@ -411,7 +401,7 @@ class HomeTab extends StatelessWidget {
                           MoneeProgressBar(
                             value: progress,
                             color: over ? MoneeColors.coral : color,
-                            height: 8,
+                            height: 6,
                           ),
                           const SizedBox(height: 10),
                           Row(
@@ -420,16 +410,23 @@ class HomeTab extends StatelessWidget {
                                 child: MoneyText(
                                   spent,
                                   compact: true,
-                                  style: context.texts.labelMedium?.copyWith(color: context.colors.onSurface, fontWeight: FontWeight.w800),
+                                  style: context.texts.labelMedium?.copyWith(color: context.colors.onSurface),
                                 ),
                               ),
-                              Text('of ${state.compactMoney(budget.amount)}', style: context.texts.bodySmall?.copyWith(fontSize: 11.5)),
+                              Text('of ${state.compactMoney(budget.amount)}', style: context.texts.bodySmall),
                             ],
                           ),
                           const SizedBox(height: 2),
                           Text(
-                            over ? '${state.money(spent - budget.amount)} over' : '${state.money(budget.amount - spent)} left',
-                            style: context.texts.bodySmall?.copyWith(fontSize: 11, color: over ? MoneeColors.coral : context.colors.onSurfaceVariant),
+                            over
+                                ? '${state.money(spent - budget.amount)} over'
+                                : '${state.money(budget.amount - spent)} left',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: context.texts.bodySmall?.copyWith(
+                              fontSize: 11.5,
+                              color: over ? MoneeColors.coral : context.colors.onSurfaceVariant,
+                            ),
                           ),
                         ],
                       ),
@@ -440,7 +437,7 @@ class HomeTab extends StatelessWidget {
             ),
         ],
 
-        // Insights / top spending
+        // Where money went
         if (showInsights) ...[
           SectionHeader(
             title: 'Where money went',
@@ -449,16 +446,10 @@ class HomeTab extends StatelessWidget {
             onAction: () => onOpenTab?.call(3),
           ),
           GlassCard(
-            radius: 24,
-            padding: const EdgeInsets.all(18),
+            radius: Radii.lg,
+            padding: const EdgeInsets.all(20),
             child: topCategories.isEmpty
-                ? Row(
-                    children: [
-                      Icon(Icons.auto_awesome_rounded, color: context.colors.onSurfaceVariant, size: 20),
-                      const SizedBox(width: 10),
-                      Expanded(child: Text('No spending this month yet. Your top categories will appear here.', style: context.texts.bodySmall)),
-                    ],
-                  )
+                ? Text('No spending this month yet', style: context.texts.bodyMedium)
                 : Column(
                     children: [
                       for (var i = 0; i < topCategories.length.clamp(0, 3).toInt(); i++) ...[
@@ -467,32 +458,21 @@ class HomeTab extends StatelessWidget {
                           amount: topCategories[i].value,
                           max: topCategories.first.value,
                         ),
-                        if (i != topCategories.length.clamp(0, 3).toInt() - 1) const SizedBox(height: 14),
+                        if (i != topCategories.length.clamp(0, 3).toInt() - 1) const SizedBox(height: 16),
                       ],
                       if (savingsRate != 0) ...[
-                        const SizedBox(height: 16),
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                          decoration: BoxDecoration(
-                            color: MoneeColors.amber.withValues(alpha: context.isDark ? 0.12 : 0.12),
-                            borderRadius: BorderRadius.circular(14),
-                            border: Border.all(color: MoneeColors.amber.withValues(alpha: 0.25)),
-                          ),
-                          child: Row(
-                            children: [
-                              const Icon(Icons.lightbulb_rounded, size: 17, color: MoneeColors.amber),
-                              const SizedBox(width: 8),
-                              Expanded(
-                                child: Text(
-                                  savingsRate >= 0.2
-                                      ? 'Nice — you kept ${(savingsRate * 100).round()}% of your income this month.'
-                                      : savingsRate >= 0
-                                          ? 'You kept ${(savingsRate * 100).round()}% of income. Aim for 20% to boost savings.'
-                                          : 'You spent more than you earned this month. Check your top categories.',
-                                  style: context.texts.bodySmall?.copyWith(fontSize: 12, color: context.colors.onSurface),
-                                ),
-                              ),
-                            ],
+                        const SizedBox(height: 20),
+                        Container(height: 1, color: context.hairline),
+                        const SizedBox(height: 12),
+                        Align(
+                          alignment: Alignment.centerLeft,
+                          child: Text(
+                            savingsRate >= 0.2
+                                ? 'You kept ${(savingsRate * 100).round()}% of your income this month.'
+                                : savingsRate >= 0
+                                    ? 'You kept ${(savingsRate * 100).round()}% of income this month. 20% is a common target.'
+                                    : 'Spending exceeded income this month.',
+                            style: context.texts.bodySmall,
                           ),
                         ),
                       ],
@@ -505,7 +485,7 @@ class HomeTab extends StatelessWidget {
         if (showGoals) ...[
           SectionHeader(
             title: 'Goals',
-            subtitle: goals.isEmpty ? 'Save, lend and repay with purpose' : '${goals.length} in progress',
+            subtitle: goals.isEmpty ? 'Nothing saved toward yet' : '${goals.length} in progress',
             actionLabel: 'See all',
             onAction: () {
               Haptics.tap();
@@ -518,26 +498,27 @@ class HomeTab extends StatelessWidget {
                 Haptics.tap();
                 Navigator.of(context).push(RecedePageRoute<void>(builder: (_) => const GoalsScreen()));
               },
-              padding: const EdgeInsets.all(18),
+              radius: Radii.lg,
+              padding: const EdgeInsets.all(16),
               child: Row(
                 children: [
                   Container(
-                    width: 46,
-                    height: 46,
+                    width: 40,
+                    height: 40,
                     decoration: BoxDecoration(
-                      color: MoneeColors.indigo.withValues(alpha: 0.16),
-                      borderRadius: BorderRadius.circular(15),
+                      color: context.mutedSurface,
+                      borderRadius: BorderRadius.circular(Radii.sm),
                     ),
-                    child: const Icon(Icons.flag_rounded, color: MoneeColors.indigo),
+                    child: Icon(Icons.flag_outlined, size: 20, color: context.colors.onSurfaceVariant),
                   ),
-                  const SizedBox(width: 14),
+                  const SizedBox(width: 12),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text('Set a savings goal', style: context.texts.titleSmall),
                         const SizedBox(height: 2),
-                        Text('Track progress toward the things that matter.', style: context.texts.bodySmall),
+                        Text('Track progress toward what matters.', style: context.texts.bodySmall),
                       ],
                     ),
                   ),
@@ -552,17 +533,17 @@ class HomeTab extends StatelessWidget {
                 scrollDirection: Axis.horizontal,
                 clipBehavior: Clip.none,
                 itemCount: goals.length,
-                separatorBuilder: (_, __) => const SizedBox(width: 12),
+                separatorBuilder: (_, _) => const SizedBox(width: 12),
                 itemBuilder: (context, index) {
                   final goal = goals[index];
                   final saved = state.goalProgress(goal);
                   final progress = goal.target > 0 ? (saved / goal.target).clamp(0.0, 1.0).toDouble() : 0.0;
                   final color = Color(goal.color);
                   return SizedBox(
-                    width: 160,
+                    width: 156,
                     child: GlassCard(
-                      radius: 24,
-                      padding: const EdgeInsets.all(14),
+                      radius: Radii.lg,
+                      padding: const EdgeInsets.all(16),
                       onTap: () {
                         Haptics.tap();
                         Navigator.of(context).push(RecedePageRoute<void>(builder: (_) => const GoalsScreen()));
@@ -571,16 +552,26 @@ class HomeTab extends StatelessWidget {
                         children: [
                           MoneeRingProgress(
                             progress: progress,
-                            size: 76,
-                            strokeWidth: 7,
+                            size: 68,
+                            strokeWidth: 6,
                             color: color,
-                            gradient: LinearGradient(colors: [color, Color.lerp(color, MoneeColors.indigo, 0.55)!]),
-                            child: Icon(iconFor(goal.icon), size: 22, color: color),
+                            trackColor: color.withValues(alpha: 0.14),
+                            child: Icon(iconFor(goal.icon), size: 20, color: color),
                           ),
-                          const SizedBox(height: 8),
-                          Text(goal.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: context.texts.labelMedium?.copyWith(color: context.colors.onSurface, fontWeight: FontWeight.w800)),
+                          const SizedBox(height: 10),
+                          Text(
+                            goal.name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: context.texts.labelMedium?.copyWith(color: context.colors.onSurface),
+                          ),
                           const SizedBox(height: 2),
-                          Text('${(progress * 100).round()}% of ${state.compactMoney(goal.target)}', style: context.texts.bodySmall?.copyWith(fontSize: 11)),
+                          Text(
+                            '${(progress * 100).round()}% of ${state.compactMoney(goal.target)}',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: context.texts.bodySmall?.copyWith(fontSize: 11.5),
+                          ),
                         ],
                       ),
                     ),
@@ -599,7 +590,7 @@ class HomeTab extends StatelessWidget {
             onAction: () => onOpenTab?.call(1),
           ),
           GlassCard(
-            radius: 24,
+            radius: Radii.lg,
             padding: const EdgeInsets.symmetric(vertical: 4),
             child: Column(
               children: [
@@ -616,8 +607,8 @@ class HomeTab extends StatelessWidget {
                   ),
                   if (i != unpaid.length.clamp(0, 4).toInt() - 1)
                     Padding(
-                      padding: const EdgeInsets.only(left: 68, right: 12),
-                      child: Divider(color: context.colors.outline.withValues(alpha: 0.18)),
+                      padding: const EdgeInsets.only(left: 68, right: 16),
+                      child: Container(height: 1, color: context.hairline),
                     ),
                 ],
               ],
@@ -634,11 +625,12 @@ class HomeTab extends StatelessWidget {
         ),
         if (recent.isEmpty)
           GlassCard(
-            padding: const EdgeInsets.all(22),
+            radius: Radii.lg,
+            padding: const EdgeInsets.all(24),
             child: Column(
               children: [
-                Icon(Icons.receipt_long_rounded, size: 32, color: context.colors.onSurfaceVariant),
-                const SizedBox(height: 10),
+                Icon(Icons.receipt_long_outlined, size: 26, color: context.colors.onSurfaceVariant),
+                const SizedBox(height: 12),
                 Text('No transactions yet', style: context.texts.titleSmall),
                 const SizedBox(height: 4),
                 Text('Tap the + button to add your first one.', style: context.texts.bodySmall, textAlign: TextAlign.center),
@@ -647,7 +639,7 @@ class HomeTab extends StatelessWidget {
           )
         else
           GlassCard(
-            radius: 24,
+            radius: Radii.lg,
             padding: const EdgeInsets.symmetric(vertical: 4),
             child: Column(
               children: [
@@ -663,8 +655,8 @@ class HomeTab extends StatelessWidget {
                   ),
                   if (i != recent.length - 1)
                     Padding(
-                      padding: const EdgeInsets.only(left: 68, right: 12),
-                      child: Divider(color: context.colors.outline.withValues(alpha: 0.18)),
+                      padding: const EdgeInsets.only(left: 68, right: 16),
+                      child: Container(height: 1, color: context.hairline),
                     ),
                 ],
               ],
@@ -673,119 +665,67 @@ class HomeTab extends StatelessWidget {
       ],
     );
   }
-
-  String _greeting(DateTime now) {
-    if (now.hour < 12) return 'Good morning';
-    if (now.hour < 17) return 'Good afternoon';
-    return 'Good evening';
-  }
 }
 
 class _HeroStat extends StatelessWidget {
-  final IconData icon;
   final String label;
-  final Color color;
   final double amount;
 
-  const _HeroStat({required this.icon, required this.label, required this.color, required this.amount});
+  const _HeroStat({required this.label, required this.amount});
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
-      decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.08),
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: Colors.white.withValues(alpha: 0.10)),
-      ),
-      child: Row(
-        children: [
-          Container(
-            width: 30,
-            height: 30,
-            decoration: BoxDecoration(
-              color: color.withValues(alpha: 0.22),
-              borderRadius: BorderRadius.circular(10),
-            ),
-            child: Icon(icon, size: 16, color: color),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          label,
+          style: TextStyle(
+            color: Colors.white.withValues(alpha: 0.58),
+            fontSize: 12,
+            fontWeight: FontWeight.w500,
           ),
-          const SizedBox(width: 9),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(label, style: TextStyle(color: Colors.white.withValues(alpha: 0.62), fontSize: 11, fontWeight: FontWeight.w600)),
-                const SizedBox(height: 2),
-                MoneyText(
-                  amount,
-                  compact: true,
-                  style: const TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.w800, fontFamily: 'Sora'),
-                ),
-              ],
+        ),
+        const SizedBox(height: 4),
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: Alignment.centerLeft,
+          child: MoneyText(
+            amount,
+            compact: true,
+            style: const TextStyle(
+              color: MoneeColors.heroInkText,
+              fontSize: 16,
+              fontWeight: FontWeight.w600,
+              fontFamily: 'Sora',
             ),
           ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 }
 
-class _MiniMetric extends StatelessWidget {
-  final IconData icon;
+class _FigureCard extends StatelessWidget {
   final String label;
-  final double? value;
-  final String? text;
-  final bool signed;
-  final Color color;
+  final Widget child;
+  final String caption;
 
-  const _MiniMetric({
-    required this.icon,
-    required this.label,
-    this.value,
-    this.text,
-    this.signed = false,
-    required this.color,
-  });
+  const _FigureCard({required this.label, required this.child, required this.caption});
 
   @override
   Widget build(BuildContext context) {
     return GlassCard(
-      radius: 20,
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
-      child: Row(
+      radius: Radii.lg,
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Container(
-            width: 36,
-            height: 36,
-            decoration: BoxDecoration(
-              color: color.withValues(alpha: 0.16),
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: Icon(icon, size: 18, color: color),
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: context.texts.bodySmall?.copyWith(fontSize: 11)),
-                const SizedBox(height: 2),
-                if (value != null)
-                  FittedBox(
-                    fit: BoxFit.scaleDown,
-                    alignment: Alignment.centerLeft,
-                    child: MoneyText(
-                      value!,
-                      compact: true,
-                      signed: signed,
-                      style: context.texts.titleSmall?.copyWith(fontFamily: 'Sora', color: color, fontWeight: FontWeight.w700),
-                    ),
-                  )
-                else
-                  Text(text ?? '', maxLines: 1, overflow: TextOverflow.ellipsis, style: context.texts.titleSmall?.copyWith(fontFamily: 'Sora', color: color)),
-              ],
-            ),
-          ),
+          Text(label, style: context.texts.bodySmall),
+          const SizedBox(height: 8),
+          child,
+          const SizedBox(height: 4),
+          Text(caption, maxLines: 1, overflow: TextOverflow.ellipsis, style: context.texts.bodySmall?.copyWith(fontSize: 11.5)),
         ],
       ),
     );
@@ -803,10 +743,10 @@ class _TopCategoryRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final state = context.watch<AppState>();
     final category = state.categoryById(categoryId);
-    final color = Color(category?.color ?? 0xFF94A3B8);
+    final color = Color(category?.color ?? 0xFF8A8F96);
     return Row(
       children: [
-        CategoryAvatar(categoryId: categoryId, size: 38),
+        CategoryAvatar(categoryId: categoryId, size: 36),
         const SizedBox(width: 12),
         Expanded(
           child: Column(
@@ -825,12 +765,12 @@ class _TopCategoryRow extends StatelessWidget {
                   MoneyText(amount, style: context.texts.labelLarge, alignment: Alignment.centerRight),
                 ],
               ),
-              const SizedBox(height: 6),
+              const SizedBox(height: 8),
               MoneeProgressBar(
                 value: max > 0 ? amount / max : 0,
                 color: color,
-                height: 6,
-                trackColor: color.withValues(alpha: context.isDark ? 0.12 : 0.10),
+                height: 4,
+                trackColor: context.hairline,
               ),
             ],
           ),

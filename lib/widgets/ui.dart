@@ -1,5 +1,3 @@
-import 'dart:ui' show ImageFilter;
-
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -268,28 +266,16 @@ class GlassCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final glassOn = useGlass && context.select<AppState, bool>((s) => s.settings.glass);
-    final dark = context.isDark;
     final borderRadius = BorderRadius.circular(radius);
-    final effectiveGradient = gradient ??
-        (color != null
-            ? LinearGradient(colors: [color!, color!])
-            : glassOn
-                ? MoneeColors.glassGradient(context)
-                : LinearGradient(colors: [context.softSurface, context.softSurface]));
-    final effectiveBorder = border ??
-        Border.all(
-          color: borderColor ??
-              (dark ? Colors.white.withValues(alpha: 0.10) : Colors.white.withValues(alpha: 0.75)),
-          width: 1,
-        );
+    final effectiveBorder = border ?? Border.all(color: borderColor ?? context.hairline, width: 1);
 
     Widget content = Container(
       width: width,
       height: height,
       padding: padding,
       decoration: BoxDecoration(
-        gradient: effectiveGradient,
+        color: gradient == null ? (color ?? context.softSurface) : null,
+        gradient: gradient,
         borderRadius: borderRadius,
         border: effectiveBorder,
         boxShadow: boxShadow,
@@ -309,15 +295,7 @@ class GlassCard extends StatelessWidget {
       );
     }
 
-    content = ClipRRect(
-      borderRadius: borderRadius,
-      child: glassOn
-          ? BackdropFilter(
-              filter: ImageFilter.blur(sigmaX: blur, sigmaY: blur),
-              child: content,
-            )
-          : content,
-    );
+    content = ClipRRect(borderRadius: borderRadius, child: content);
 
     if (margin != null) {
       content = Padding(padding: margin!, child: content);
@@ -350,10 +328,10 @@ class GlassIconButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final dark = context.isDark;
-    final button = Material(
-      color: Colors.transparent,
-      shape: const CircleBorder(),
+    return Material(
+      color: background ?? context.softSurface,
+      shape: CircleBorder(side: context.cardBorder),
+      clipBehavior: Clip.antiAlias,
       child: InkWell(
         customBorder: const CircleBorder(),
         onTap: onTap == null
@@ -362,26 +340,11 @@ class GlassIconButton extends StatelessWidget {
                 Haptics.tap();
                 onTap!();
               },
-        child: Container(
+        child: SizedBox(
           width: size,
           height: size,
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            color: background ??
-                (dark ? Colors.white.withValues(alpha: 0.08) : Colors.white.withValues(alpha: 0.78)),
-            border: Border.all(
-              color: dark ? Colors.white.withValues(alpha: 0.10) : Colors.white.withValues(alpha: 0.9),
-            ),
-          ),
           child: Icon(icon, size: iconSize, color: iconColor ?? context.colors.onSurface),
         ),
-      ),
-    );
-    if (!glass) return button;
-    return ClipOval(
-      child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
-        child: button,
       ),
     );
   }
@@ -393,30 +356,22 @@ class MoneeLogo extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final accent = context.select<AppState, int>((s) => s.settings.accent);
     return Container(
       width: size,
       height: size,
       decoration: BoxDecoration(
-        gradient: MoneeColors.primaryGradient(accent),
-        borderRadius: BorderRadius.circular(size * 0.32),
-        boxShadow: [
-          BoxShadow(
-            color: Color(accent).withValues(alpha: 0.35),
-            blurRadius: 18,
-            offset: const Offset(0, 8),
-          ),
-        ],
+        color: context.colors.primary,
+        borderRadius: BorderRadius.circular(size * 0.28),
       ),
       alignment: Alignment.center,
       child: Text(
         'M',
         style: TextStyle(
           fontFamily: 'Sora',
-          fontWeight: FontWeight.w800,
-          fontSize: size * 0.5,
+          fontWeight: FontWeight.w600,
+          fontSize: size * 0.46,
           height: 1.05,
-          color: Colors.white,
+          color: context.colors.onPrimary,
         ),
       ),
     );
@@ -445,76 +400,63 @@ class GradientButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final accent = context.select<AppState, int>((s) => s.settings.accent);
     final enabled = onPressed != null && !loading;
-    final g = gradient ?? MoneeColors.primaryGradient(accent);
-    final button = AnimatedOpacity(
-      duration: const Duration(milliseconds: 180),
-      opacity: enabled ? 1 : 0.45,
-      child: Container(
-        height: height,
-        width: expand ? double.infinity : null,
-        padding: EdgeInsets.symmetric(horizontal: expand ? 24 : 22),
-        decoration: BoxDecoration(
-          gradient: g,
-          borderRadius: BorderRadius.circular(18),
-          boxShadow: enabled
-              ? [
-                  BoxShadow(
-                    color: Color(accent).withValues(alpha: 0.32),
-                    blurRadius: 22,
-                    offset: const Offset(0, 10),
-                  ),
-                ]
-              : null,
-        ),
-        child: Row(
-          mainAxisSize: expand ? MainAxisSize.max : MainAxisSize.min,
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            if (loading)
-              const SizedBox(
-                width: 18,
-                height: 18,
-                child: CircularProgressIndicator(strokeWidth: 2.2, color: Colors.white),
-              )
-            else if (icon != null)
-              Icon(icon, color: Colors.white, size: 20),
-            if (loading || icon != null) const SizedBox(width: 8),
-            Flexible(
-              child: Text(
-                label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  color: Colors.white,
-                  fontFamily: 'Manrope',
-                  fontWeight: FontWeight.w800,
-                  fontSize: 15.5,
-                  letterSpacing: 0.1,
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
+    final fg = context.colors.onPrimary;
+    final radius = BorderRadius.circular(Radii.sm + 2);
     return Semantics(
       button: true,
       enabled: enabled,
       label: label,
-      child: Material(
-        color: Colors.transparent,
-        borderRadius: BorderRadius.circular(18),
-        child: InkWell(
-          borderRadius: BorderRadius.circular(18),
-          onTap: enabled
-              ? () {
-                  Haptics.medium();
-                  onPressed!();
-                }
-              : null,
-          child: button,
+      child: Opacity(
+        opacity: enabled ? 1 : 0.45,
+        child: Material(
+          color: context.colors.primary,
+          borderRadius: radius,
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: enabled
+                ? () {
+                    Haptics.medium();
+                    onPressed!();
+                  }
+                : null,
+            child: SizedBox(
+              height: height,
+              width: expand ? double.infinity : null,
+              child: Padding(
+                padding: EdgeInsets.symmetric(horizontal: expand ? 24 : 20),
+                child: Row(
+                  mainAxisSize: expand ? MainAxisSize.max : MainAxisSize.min,
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    if (loading)
+                      SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(strokeWidth: 2.2, color: fg),
+                      )
+                    else if (icon != null)
+                      Icon(icon, color: fg, size: 20),
+                    if (loading || icon != null) const SizedBox(width: 8),
+                    Flexible(
+                      child: Text(
+                        label,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: fg,
+                          fontFamily: 'Manrope',
+                          fontWeight: FontWeight.w600,
+                          fontSize: 15.5,
+                          letterSpacing: 0,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
         ),
       ),
     );
@@ -543,46 +485,41 @@ class SoftButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final dark = context.isDark;
+    final radius = BorderRadius.circular(Radii.sm + 2);
     return Material(
-      color: Colors.transparent,
-      borderRadius: BorderRadius.circular(16),
+      color: context.softSurface,
+      shape: RoundedRectangleBorder(borderRadius: radius, side: context.cardBorder),
+      clipBehavior: Clip.antiAlias,
       child: InkWell(
-        borderRadius: BorderRadius.circular(16),
         onTap: onPressed == null
             ? null
             : () {
                 Haptics.tap();
                 onPressed!();
               },
-        child: Container(
+        child: SizedBox(
           height: height,
           width: expand ? double.infinity : null,
-          padding: EdgeInsets.symmetric(horizontal: expand ? 18 : 16),
-          decoration: BoxDecoration(
-            color: dark ? Colors.white.withValues(alpha: 0.07) : Colors.white.withValues(alpha: 0.8),
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(
-              color: dark ? Colors.white.withValues(alpha: 0.10) : Colors.white,
-            ),
-          ),
-          child: Row(
-            mainAxisSize: expand ? MainAxisSize.max : MainAxisSize.min,
-            mainAxisAlignment: alignStart ? MainAxisAlignment.start : MainAxisAlignment.center,
-            children: [
-              if (icon != null) ...[
-                Icon(icon, size: 19, color: foreground ?? context.colors.onSurface),
-                const SizedBox(width: 8),
-              ],
-              Flexible(
-                child: Text(
-                  label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: context.texts.labelLarge?.copyWith(color: foreground ?? context.colors.onSurface),
+          child: Padding(
+            padding: EdgeInsets.symmetric(horizontal: expand ? 18 : 16),
+            child: Row(
+              mainAxisSize: expand ? MainAxisSize.max : MainAxisSize.min,
+              mainAxisAlignment: alignStart ? MainAxisAlignment.start : MainAxisAlignment.center,
+              children: [
+                if (icon != null) ...[
+                  Icon(icon, size: 18, color: foreground ?? context.colors.onSurfaceVariant),
+                  const SizedBox(width: 8),
+                ],
+                Flexible(
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: context.texts.labelLarge?.copyWith(color: foreground ?? context.colors.onSurface),
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
@@ -649,7 +586,7 @@ class SectionHeader extends StatelessWidget {
     this.subtitle,
     this.actionLabel,
     this.onAction,
-    this.padding = const EdgeInsets.fromLTRB(4, 24, 4, 12),
+    this.padding = const EdgeInsets.fromLTRB(4, 28, 4, 12),
   });
 
   @override
@@ -665,7 +602,7 @@ class SectionHeader extends StatelessWidget {
               children: [
                 Text(title, style: context.texts.titleLarge),
                 if (subtitle != null) ...[
-                  const SizedBox(height: 2),
+                  const SizedBox(height: 4),
                   Text(subtitle!, style: context.texts.bodySmall),
                 ],
               ],
@@ -673,6 +610,11 @@ class SectionHeader extends StatelessWidget {
           ),
           if (actionLabel != null && onAction != null)
             TextButton(
+              style: TextButton.styleFrom(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+                minimumSize: const Size(0, 36),
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              ),
               onPressed: () {
                 Haptics.tap();
                 onAction!();
@@ -680,9 +622,9 @@ class SectionHeader extends StatelessWidget {
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Text(actionLabel!),
+                  Text(actionLabel!, style: context.texts.labelLarge?.copyWith(color: context.colors.primary)),
                   const SizedBox(width: 2),
-                  const Icon(Icons.chevron_right_rounded, size: 18),
+                  Icon(Icons.chevron_right_rounded, size: 18, color: context.colors.primary),
                 ],
               ),
             ),
@@ -712,33 +654,22 @@ class ChoicePill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final dark = context.isDark;
     final tint = color ?? context.colors.primary;
+    final shape = StadiumBorder(
+      side: BorderSide(color: selected ? tint.withValues(alpha: 0.6) : context.hairline),
+    );
     return Material(
-      color: Colors.transparent,
-      borderRadius: BorderRadius.circular(Radii.pill),
+      color: selected ? tint.withValues(alpha: context.isDark ? 0.20 : 0.10) : context.softSurface,
+      shape: shape,
+      clipBehavior: Clip.antiAlias,
       child: InkWell(
-        borderRadius: BorderRadius.circular(Radii.pill),
+        customBorder: shape,
         onTap: () {
           Haptics.tap();
           onTap();
         },
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 220),
-          curve: Curves.easeOutCubic,
+        child: Padding(
           padding: padding,
-          decoration: BoxDecoration(
-            color: selected
-                ? tint.withValues(alpha: dark ? 0.24 : 0.16)
-                : (dark ? Colors.white.withValues(alpha: 0.055) : Colors.white.withValues(alpha: 0.72)),
-            borderRadius: BorderRadius.circular(Radii.pill),
-            border: Border.all(
-              color: selected
-                  ? tint.withValues(alpha: 0.85)
-                  : (dark ? Colors.white.withValues(alpha: 0.08) : Colors.white),
-              width: selected ? 1.4 : 1,
-            ),
-          ),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -746,7 +677,7 @@ class ChoicePill extends StatelessWidget {
                 Icon(
                   icon,
                   size: 16,
-                  color: selected ? tint : context.colors.onSurfaceVariant,
+                  color: selected ? context.colors.onSurface : context.colors.onSurfaceVariant,
                 ),
                 const SizedBox(width: 6),
               ],
@@ -754,7 +685,7 @@ class ChoicePill extends StatelessWidget {
                 label,
                 style: context.texts.labelMedium?.copyWith(
                   color: selected ? context.colors.onSurface : context.colors.onSurfaceVariant,
-                  fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
+                  fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
                 ),
               ),
             ],
@@ -775,11 +706,10 @@ class TagBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       decoration: BoxDecoration(
-        color: color.withValues(alpha: context.isDark ? 0.2 : 0.14),
-        borderRadius: BorderRadius.circular(Radii.pill),
-        border: Border.all(color: color.withValues(alpha: 0.35)),
+        color: color.withValues(alpha: context.isDark ? 0.18 : 0.12),
+        borderRadius: BorderRadius.circular(Radii.sm),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -792,9 +722,9 @@ class TagBadge extends StatelessWidget {
             label,
             style: TextStyle(
               fontSize: 11,
-              fontWeight: FontWeight.w800,
-              letterSpacing: 0.2,
-              color: context.isDark ? color : Color.lerp(color, Colors.black, 0.25),
+              fontWeight: FontWeight.w600,
+              letterSpacing: 0,
+              color: context.isDark ? color : Color.lerp(color, Colors.black, 0.3),
             ),
           ),
         ],
@@ -827,12 +757,11 @@ class CategoryAvatar extends StatelessWidget {
       width: size,
       height: size,
       decoration: BoxDecoration(
-        color: color.withValues(alpha: context.isDark ? 0.2 : 0.15),
-        borderRadius: BorderRadius.circular(size * 0.34),
-        border: Border.all(color: color.withValues(alpha: 0.28)),
+        color: color.withValues(alpha: context.isDark ? 0.16 : 0.12),
+        borderRadius: BorderRadius.circular(size * 0.3),
       ),
       alignment: Alignment.center,
-      child: Icon(icon, size: size * 0.48, color: color),
+      child: Icon(icon, size: size * 0.46, color: color),
     );
   }
 }
@@ -862,19 +791,19 @@ class EmptyState extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             Container(
-              width: 84,
-              height: 84,
+              width: 56,
+              height: 56,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                color: MoneeColors.mint.withValues(alpha: context.isDark ? 0.12 : 0.14),
-                border: Border.all(color: MoneeColors.mint.withValues(alpha: 0.25)),
+                color: context.softSurface,
+                border: Border.all(color: context.hairline),
               ),
-              child: Icon(icon, size: 36, color: MoneeColors.mint),
+              child: Icon(icon, size: 24, color: context.colors.onSurfaceVariant),
             ),
             const SizedBox(height: Space.lg),
-            Text(title, style: context.texts.headlineSmall, textAlign: TextAlign.center),
+            Text(title, style: context.texts.titleLarge, textAlign: TextAlign.center),
             const SizedBox(height: Space.xs),
-            Text(message, style: context.texts.bodyMedium?.copyWith(color: context.colors.onSurfaceVariant), textAlign: TextAlign.center),
+            Text(message, style: context.texts.bodyMedium, textAlign: TextAlign.center),
             if (actionLabel != null && onAction != null) ...[
               const SizedBox(height: Space.lg),
               GradientButton(label: actionLabel!, onPressed: onAction, expand: false, height: 48),
@@ -903,34 +832,24 @@ Future<T?> showGlassSheet<T>(
     backgroundColor: Colors.transparent,
     barrierColor: Colors.black.withValues(alpha: 0.58),
     builder: (sheetContext) {
-      final dark = sheetContext.isDark;
-      final maxHeight = MediaQuery.sizeOf(sheetContext).height * 0.9;
+      final maxHeight = MediaQuery.sizeOf(sheetContext).height * 0.92;
       final bottomInset = MediaQuery.viewInsetsOf(sheetContext).bottom;
       return Padding(
         padding: EdgeInsets.only(bottom: bottomInset),
         child: Container(
           constraints: BoxConstraints(maxHeight: maxHeight),
           decoration: BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: dark
-                  ? const [Color(0xFF111C30), Color(0xFF0B1322)]
-                  : const [Color(0xFFFFFFFF), Color(0xFFF4F7FC)],
-            ),
+            color: sheetContext.colors.surface,
             borderRadius: const BorderRadius.vertical(top: Radius.circular(Radii.xl)),
-            border: Border.all(color: Colors.white.withValues(alpha: dark ? 0.10 : 0.8)),
-            boxShadow: const [
-              BoxShadow(color: Color(0x66000000), blurRadius: 40, offset: Offset(0, -8)),
-            ],
+            border: Border.all(color: sheetContext.hairline),
           ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
               const SizedBox(height: 10),
               Container(
-                width: 42,
-                height: 5,
+                width: 36,
+                height: 4,
                 decoration: BoxDecoration(
                   color: sheetContext.colors.onSurfaceVariant.withValues(alpha: 0.35),
                   borderRadius: BorderRadius.circular(Radii.pill),
@@ -938,7 +857,7 @@ Future<T?> showGlassSheet<T>(
               ),
               Flexible(
                 child: SingleChildScrollView(
-                  padding: EdgeInsets.fromLTRB(20, 16, 20, 24 + MediaQuery.paddingOf(sheetContext).bottom),
+                  padding: EdgeInsets.fromLTRB(24, 20, 24, 24 + MediaQuery.paddingOf(sheetContext).bottom),
                   child: Builder(builder: builder),
                 ),
               ),
@@ -1031,6 +950,7 @@ void showMoneeSnack(
 }) {
   final messenger = ScaffoldMessenger.maybeOf(context);
   if (messenger == null) return;
+  final positive = context.isDark ? const Color(0xFF5FE0C0) : MoneeColors.mint;
   messenger.hideCurrentSnackBar();
   messenger.showSnackBar(
     SnackBar(
@@ -1040,7 +960,7 @@ void showMoneeSnack(
           Icon(
             error ? Icons.error_outline_rounded : Icons.check_circle_rounded,
             size: 18,
-            color: error ? MoneeColors.coral : MoneeColors.mint,
+            color: error ? MoneeColors.coral : positive,
           ),
           const SizedBox(width: 10),
           Expanded(child: Text(message)),
@@ -1049,7 +969,7 @@ void showMoneeSnack(
       action: actionLabel != null && onAction != null
           ? SnackBarAction(
               label: actionLabel,
-              textColor: MoneeColors.mint,
+              textColor: positive,
               onPressed: onAction,
             )
           : null,
@@ -1076,35 +996,40 @@ class ColorPickerRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Wrap(
-      spacing: 10,
-      runSpacing: 10,
+      spacing: 12,
+      runSpacing: 12,
       children: [
         for (final color in colors)
-          GestureDetector(
-            onTap: () {
-              Haptics.tap();
-              onSelected(color.toARGB32());
-            },
-            child: AnimatedContainer(
-              duration: const Duration(milliseconds: 180),
-              width: 38,
-              height: 38,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: color,
-                border: Border.all(
-                  color: color.toARGB32() == selectedValue
-                      ? (context.isDark ? Colors.white : const Color(0xFF0B1220))
-                      : Colors.transparent,
-                  width: 2.5,
+          Semantics(
+            selected: color.toARGB32() == selectedValue,
+            button: true,
+            child: InkResponse(
+              onTap: () {
+                Haptics.tap();
+                onSelected(color.toARGB32());
+              },
+              radius: 24,
+              child: Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: color,
+                  border: Border.all(
+                    color: color.toARGB32() == selectedValue
+                        ? context.colors.onSurface
+                        : Colors.transparent,
+                    width: 2,
+                  ),
                 ),
-                boxShadow: [
-                  BoxShadow(color: color.withValues(alpha: 0.35), blurRadius: 8, offset: const Offset(0, 3)),
-                ],
+                child: color.toARGB32() == selectedValue
+                    ? Icon(
+                        Icons.check_rounded,
+                        size: 20,
+                        color: color.computeLuminance() > 0.55 ? const Color(0xFF17191C) : Colors.white,
+                      )
+                    : null,
               ),
-              child: color.toARGB32() == selectedValue
-                  ? const Icon(Icons.check_rounded, size: 20, color: Colors.white)
-                  : null,
             ),
           ),
       ],
@@ -1136,24 +1061,21 @@ class IconPickerGrid extends StatelessWidget {
       itemBuilder: (context, index) {
         final key = (icons ?? kIconKeys)[index];
         final active = key == selected;
-        return GestureDetector(
-          onTap: () {
-            Haptics.tap();
-            onSelected(key);
-          },
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 180),
-            decoration: BoxDecoration(
-              color: active
-                  ? tint.withValues(alpha: 0.22)
-                  : (context.isDark ? Colors.white.withValues(alpha: 0.05) : Colors.white.withValues(alpha: 0.7)),
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(
-                color: active ? tint : context.colors.outline.withValues(alpha: 0.3),
-                width: active ? 1.5 : 1,
-              ),
-            ),
-            child: Icon(iconFor(key), size: 21, color: active ? tint : context.colors.onSurfaceVariant),
+        return Material(
+          color: active
+              ? tint.withValues(alpha: context.isDark ? 0.22 : 0.12)
+              : context.softSurface,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(Radii.sm),
+            side: BorderSide(color: active ? tint.withValues(alpha: 0.6) : context.hairline),
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: () {
+              Haptics.tap();
+              onSelected(key);
+            },
+            child: Icon(iconFor(key), size: 20, color: active ? context.colors.onSurface : context.colors.onSurfaceVariant),
           ),
         );
       },
@@ -1232,11 +1154,8 @@ class FormSectionLabel extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.only(top: Space.lg, bottom: Space.xs),
       child: Text(
-        text.toUpperCase(),
-        style: context.texts.labelSmall?.copyWith(
-          letterSpacing: 0.9,
-          color: context.colors.onSurfaceVariant,
-        ),
+        text,
+        style: context.texts.labelMedium?.copyWith(color: context.colors.onSurfaceVariant),
       ),
     );
   }
@@ -1265,7 +1184,6 @@ class SettingTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = destructive ? MoneeColors.coral : (iconColor ?? context.colors.onSurface);
     return Material(
       color: Colors.transparent,
       borderRadius: BorderRadius.circular(Radii.md),
@@ -1278,7 +1196,7 @@ class SettingTile extends StatelessWidget {
                 onTap!();
               },
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
           child: Row(
             children: [
               if (icon != null) ...[
@@ -1286,10 +1204,14 @@ class SettingTile extends StatelessWidget {
                   width: 36,
                   height: 36,
                   decoration: BoxDecoration(
-                    color: color.withValues(alpha: context.isDark ? 0.14 : 0.10),
-                    borderRadius: BorderRadius.circular(11),
+                    color: context.mutedSurface,
+                    borderRadius: BorderRadius.circular(Radii.sm),
                   ),
-                  child: Icon(icon, size: 19, color: destructive ? MoneeColors.coral : (iconColor ?? context.colors.primary)),
+                  child: Icon(
+                    icon,
+                    size: 18,
+                    color: destructive ? MoneeColors.coral : (iconColor ?? context.colors.onSurfaceVariant),
+                  ),
                 ),
                 const SizedBox(width: 12),
               ],

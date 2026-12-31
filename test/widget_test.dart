@@ -26,7 +26,7 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
     await tester.pump(const Duration(milliseconds: 100));
-    expect(find.text('Budgets that\nthink ahead'), findsOneWidget);
+    expect(find.text('Plan a month,\nwatch it live'), findsOneWidget);
 
     await tester.tap(find.text('Continue'));
     await tester.pump();

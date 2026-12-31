@@ -59,13 +59,12 @@ class _AutomationScreenState extends State<AutomationScreen> with SingleTickerPr
                 dividerColor: Colors.transparent,
                 indicatorSize: TabBarIndicatorSize.tab,
                 indicator: BoxDecoration(
-                  gradient: MoneeColors.primaryGradient(context.colors.primary.toARGB32()),
-                  borderRadius: BorderRadius.circular(14),
-                  boxShadow: [BoxShadow(color: context.colors.primary.withValues(alpha: 0.3), blurRadius: 12, offset: const Offset(0, 4))],
+                  color: context.colors.primary,
+                  borderRadius: BorderRadius.circular(Radii.sm),
                 ),
-                labelColor: Colors.white,
+                labelColor: context.colors.onPrimary,
                 unselectedLabelColor: context.colors.onSurfaceVariant,
-                labelStyle: const TextStyle(fontFamily: 'Manrope', fontWeight: FontWeight.w800, fontSize: 13),
+                labelStyle: const TextStyle(fontFamily: 'Manrope', fontWeight: FontWeight.w600, fontSize: 13),
                 unselectedLabelStyle: const TextStyle(fontFamily: 'Manrope', fontWeight: FontWeight.w600, fontSize: 13),
                 tabs: const [
                   Tab(height: 40, text: 'Smart titles'),

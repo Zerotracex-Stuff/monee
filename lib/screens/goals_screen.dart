@@ -618,7 +618,7 @@ class _GoalStat extends StatelessWidget {
   Widget build(BuildContext context) {
     return Column(
       children: [
-        Text(label.toUpperCase(), style: context.texts.labelSmall?.copyWith(fontSize: 9.5, letterSpacing: 0.7)),
+        Text(label, style: context.texts.labelSmall?.copyWith(fontSize: 11)),
         const SizedBox(height: 5),
         FittedBox(fit: BoxFit.scaleDown, child: child),
       ],

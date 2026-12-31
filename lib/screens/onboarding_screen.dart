@@ -22,16 +22,16 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 
   static const _pages = [
     (
-      title: 'Every dollar,\nbeautifully in view',
-      body: 'Track spending, income and transfers across every wallet and currency — all in one calm, private place.',
+      title: 'See where your\nmoney goes',
+      body: 'Track spending, income and transfers across every wallet and currency in one private ledger.',
     ),
     (
-      title: 'Budgets that\nthink ahead',
-      body: 'Plan by week, month or year, set category limits and watch your progress in real time before you overspend.',
+      title: 'Plan a month,\nwatch it live',
+      body: 'Set weekly, monthly or yearly limits by category and see progress before you overspend.',
     ),
     (
-      title: 'Goals, receipts\n& real insight',
-      body: 'Attach receipt photos, grow savings goals, split bills and understand your money with clear, honest charts.',
+      title: 'Goals, receipts\nand clear charts',
+      body: 'Attach receipt photos, grow savings goals, split bills and read charts built from your own numbers.',
     ),
   ];
 
@@ -170,7 +170,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                   const SizedBox(height: 20),
                   GradientButton(
                     label: isLast ? 'Get started' : 'Continue',
-                    icon: isLast ? Icons.rocket_launch_rounded : Icons.arrow_forward_rounded,
+                    icon: Icons.arrow_forward_rounded,
                     loading: _busy,
                     onPressed: _next,
                   ),
@@ -227,69 +227,62 @@ class _BalancePreview extends StatelessWidget {
           top: 12,
           left: 0,
           right: 0,
-          child: GlassCard(
-            radius: 28,
+          child: Container(
             padding: const EdgeInsets.all(22),
-            gradient: const LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: [Color(0xFF0F2E3A), Color(0xFF12214A), Color(0xFF19143D)],
+            decoration: BoxDecoration(
+              color: MoneeColors.heroInk,
+              borderRadius: BorderRadius.circular(Radii.xl),
+              border: Border.all(color: Colors.white.withValues(alpha: 0.06)),
             ),
-            borderColor: Colors.white.withValues(alpha: 0.16),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Row(
+                const Row(
                   children: [
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                      decoration: BoxDecoration(
-                        color: Colors.white.withValues(alpha: 0.10),
-                        borderRadius: BorderRadius.circular(20),
-                      ),
-                      child: const Text(
-                        'TOTAL BALANCE',
+                    Expanded(
+                      child: Text(
+                        'Total balance',
                         style: TextStyle(
-                          color: Colors.white70,
-                          fontSize: 10,
-                          fontWeight: FontWeight.w800,
-                          letterSpacing: 1.1,
+                          color: Color(0xB3F5F3EE),
+                          fontSize: 13,
+                          fontWeight: FontWeight.w500,
                         ),
                       ),
                     ),
-                    const Spacer(),
-                    const Icon(Icons.visibility_off_rounded, color: Colors.white54, size: 18),
+                    Icon(Icons.visibility_outlined, color: Color(0x80F5F3EE), size: 18),
                   ],
                 ),
-                const SizedBox(height: 16),
+                const SizedBox(height: 10),
                 const RollingNumber(
                   value: 12842.6,
                   formatter: _usd,
                   style: TextStyle(
                     fontFamily: 'Sora',
                     fontSize: 34,
-                    fontWeight: FontWeight.w700,
-                    color: Colors.white,
+                    fontWeight: FontWeight.w600,
+                    letterSpacing: -0.6,
+                    color: MoneeColors.heroInkText,
                   ),
                 ),
                 const SizedBox(height: 10),
                 Row(
                   children: [
-                    const Icon(Icons.trending_up_rounded, color: MoneeColors.mint, size: 16),
+                    const Icon(Icons.trending_up_rounded, color: Color(0xFF7EE6CC), size: 16),
                     const SizedBox(width: 6),
                     const Text(
-                      '+8.4% this month',
-                      style: TextStyle(color: MoneeColors.mint, fontSize: 12, fontWeight: FontWeight.w700),
+                      'Spending 8% lower than last month',
+                      style: TextStyle(color: Color(0xFF7EE6CC), fontSize: 12, fontWeight: FontWeight.w500),
                     ),
                     const Spacer(),
-                    Text('USD', style: TextStyle(color: Colors.white.withValues(alpha: 0.6), fontSize: 12, fontWeight: FontWeight.w700)),
+                    Text('USD', style: TextStyle(color: Colors.white.withValues(alpha: 0.5), fontSize: 12, fontWeight: FontWeight.w500)),
                   ],
                 ),
                 const SizedBox(height: 14),
                 const Sparkline(
                   values: [18, 24, 21, 30, 27, 38, 34, 43, 41, 52, 48, 60],
-                  color: MoneeColors.mint,
+                  color: Color(0xFF7EE6CC),
                   height: 64,
+                  strokeWidth: 2,
                 ),
               ],
             ),
@@ -358,8 +351,7 @@ class _BudgetPreview extends StatelessWidget {
                 const MoneeProgressBar(
                   value: 0.72,
                   color: MoneeColors.mint,
-                  height: 11,
-                  gradient: LinearGradient(colors: [MoneeColors.mint, Color(0xFF2E8BFF)]),
+                  height: 8,
                 ),
                 const SizedBox(height: 10),
                 Row(
@@ -387,7 +379,7 @@ class _BudgetPreview extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
             child: Row(
               children: [
-                const Icon(Icons.notifications_active_rounded, color: MoneeColors.amber, size: 17),
+                const Icon(Icons.notifications_none_rounded, color: MoneeColors.amber, size: 17),
                 const SizedBox(width: 7),
                 Text('Transport at 92%', style: context.texts.labelMedium?.copyWith(color: context.colors.onSurface)),
               ],
@@ -438,10 +430,9 @@ class _InsightPreview extends StatelessWidget {
                     child: MoneeRingProgress(
                       progress: 0.62,
                       size: 112,
-                      strokeWidth: 11,
+                      strokeWidth: 10,
                       color: MoneeColors.pink,
-                      gradient: LinearGradient(colors: [MoneeColors.pink, MoneeColors.amber]),
-                      child: Icon(Icons.flight_rounded, color: MoneeColors.pink, size: 30),
+                      child: Icon(Icons.flight_rounded, color: MoneeColors.pink, size: 28),
                     ),
                   ),
                   const SizedBox(height: 12),
@@ -495,20 +486,20 @@ class _InsightPreview extends StatelessWidget {
             child: Row(
               children: [
                 Container(
-                  width: 46,
-                  height: 46,
+                  width: 44,
+                  height: 44,
                   decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(13),
-                    gradient: const LinearGradient(colors: [Color(0xFFF3C08A), Color(0xFFB97845)]),
+                    color: context.mutedSurface,
+                    borderRadius: BorderRadius.circular(Radii.sm),
                   ),
-                  child: const Icon(Icons.receipt_long_rounded, color: Colors.white, size: 23),
+                  child: Icon(Icons.receipt_long_outlined, color: context.colors.onSurfaceVariant, size: 22),
                 ),
                 const SizedBox(width: 10),
                 Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text('Receipt attached', style: context.texts.labelMedium?.copyWith(color: context.colors.onSurface)),
-                    Text('Tap to morph the photo', style: context.texts.bodySmall?.copyWith(fontSize: 11)),
+                    Text('Tap to open the photo', style: context.texts.bodySmall?.copyWith(fontSize: 11)),
                   ],
                 ),
               ],
@@ -523,7 +514,7 @@ class _InsightPreview extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
             child: Row(
               children: [
-                const Icon(Icons.auto_awesome_rounded, color: MoneeColors.amber, size: 17),
+                const Icon(Icons.trending_up_rounded, color: MoneeColors.coral, size: 16),
                 const SizedBox(width: 7),
                 Text('Dining is up 18% vs last month', style: context.texts.labelMedium?.copyWith(color: context.colors.onSurface)),
               ],

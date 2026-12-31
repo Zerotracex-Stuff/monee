@@ -47,14 +47,13 @@ class MoreTab extends StatelessWidget {
           child: Row(
             children: [
               Container(
-                width: 54,
-                height: 54,
+                width: 52,
+                height: 52,
                 decoration: BoxDecoration(
-                  gradient: MoneeColors.primaryGradient(s.accent),
+                  color: context.colors.primary,
                   shape: BoxShape.circle,
-                  boxShadow: [BoxShadow(color: Color(s.accent).withValues(alpha: 0.35), blurRadius: 18, offset: const Offset(0, 8))],
                 ),
-                child: const Icon(Icons.person_rounded, color: Colors.white, size: 28),
+                child: Icon(Icons.person_outline_rounded, color: context.colors.onPrimary, size: 26),
               ),
               const SizedBox(width: 14),
               Expanded(

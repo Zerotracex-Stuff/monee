@@ -216,18 +216,15 @@ class _InsightsTabState extends State<InsightsTab> {
                       curve: Curves.easeOutCubic,
                       padding: const EdgeInsets.symmetric(vertical: 10),
                       decoration: BoxDecoration(
-                        gradient: _period == p ? MoneeColors.primaryGradient(context.colors.primary.toARGB32()) : null,
-                        borderRadius: BorderRadius.circular(14),
-                        boxShadow: _period == p
-                            ? [BoxShadow(color: context.colors.primary.withValues(alpha: 0.3), blurRadius: 12, offset: const Offset(0, 4))]
-                            : null,
+                        color: _period == p ? context.colors.primary : Colors.transparent,
+                        borderRadius: BorderRadius.circular(Radii.sm),
                       ),
                       child: Text(
                         p.label,
                         textAlign: TextAlign.center,
                         style: context.texts.labelMedium?.copyWith(
-                          color: _period == p ? Colors.white : context.colors.onSurfaceVariant,
-                          fontWeight: _period == p ? FontWeight.w800 : FontWeight.w600,
+                          color: _period == p ? context.colors.onPrimary : context.colors.onSurfaceVariant,
+                          fontWeight: _period == p ? FontWeight.w600 : FontWeight.w500,
                         ),
                       ),
                     ),
@@ -709,7 +706,7 @@ class _SummaryStat extends StatelessWidget {
           children: [
             Icon(icon, size: 13, color: color),
             const SizedBox(width: 4),
-            Text(label.toUpperCase(), style: context.texts.labelSmall?.copyWith(fontSize: 10, letterSpacing: 0.8)),
+            Text(label, style: context.texts.labelSmall?.copyWith(fontSize: 11)),
           ],
         ),
         const SizedBox(height: 7),

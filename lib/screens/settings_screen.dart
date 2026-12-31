@@ -630,7 +630,7 @@ class _Label extends StatelessWidget {
   Widget build(BuildContext context) {
     return Padding(
       padding: const EdgeInsets.fromLTRB(4, 22, 4, 10),
-      child: Text(text.toUpperCase(), style: context.texts.labelSmall?.copyWith(letterSpacing: 1.0)),
+      child: Text(text, style: context.texts.labelSmall),
     );
   }
 }

@@ -1,7 +1,4 @@
-import 'dart:ui' show ImageFilter;
-
 import 'package:flutter/material.dart';
-import 'package:flutter/physics.dart';
 import 'package:provider/provider.dart';
 
 import '../data/app_state.dart';
@@ -27,18 +24,21 @@ class _MoneeShellState extends State<MoneeShell>
   int _index = 0;
   DateTime? _pausedAt;
 
-  /// Unbounded controller driven by a spring simulation for the sliding pill.
+  /// Unbounded controller eased to the selected tab index for the sliding pill.
   late final AnimationController _pill;
   late final AnimationController _tabController;
   late final Animation<double> _tabFade;
   late final Animation<Offset> _tabSlide;
 
+  /// Tabs are created once so switching tabs never rebuilds the other four.
+  late final List<Widget> _tabs;
+
   static const _destinations = [
-    (icon: Icons.dashboard_rounded, label: 'Home'),
-    (icon: Icons.receipt_long_rounded, label: 'Activity'),
-    (icon: Icons.donut_large_rounded, label: 'Budgets'),
-    (icon: Icons.insights_rounded, label: 'Insights'),
-    (icon: Icons.grid_view_rounded, label: 'More'),
+    (icon: Icons.home_outlined, activeIcon: Icons.home_rounded, label: 'Home'),
+    (icon: Icons.receipt_long_outlined, activeIcon: Icons.receipt_long_rounded, label: 'Activity'),
+    (icon: Icons.donut_large_outlined, activeIcon: Icons.donut_large_rounded, label: 'Budgets'),
+    (icon: Icons.insights_outlined, activeIcon: Icons.insights_rounded, label: 'Insights'),
+    (icon: Icons.grid_view_outlined, activeIcon: Icons.grid_view_rounded, label: 'More'),
   ];
 
   @override
@@ -48,14 +48,21 @@ class _MoneeShellState extends State<MoneeShell>
     _pill = AnimationController.unbounded(vsync: this, value: 0);
     _tabController = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 360),
+      duration: const Duration(milliseconds: 220),
       value: 1,
     );
-    _tabFade = CurvedAnimation(parent: _tabController, curve: Curves.easeOut);
+    _tabFade = CurvedAnimation(parent: _tabController, curve: Curves.easeOutCubic);
     _tabSlide = Tween<Offset>(
-      begin: const Offset(0, 0.018),
+      begin: const Offset(0, 0.012),
       end: Offset.zero,
     ).animate(CurvedAnimation(parent: _tabController, curve: Curves.easeOutCubic));
+    _tabs = <Widget>[
+      HomeTab(onOpenTab: _select),
+      const ActivityTab(),
+      const BudgetsTab(),
+      const InsightsTab(),
+      MoreTab(onOpenTab: _select),
+    ];
   }
 
   @override
@@ -85,35 +92,18 @@ class _MoneeShellState extends State<MoneeShell>
     if (next == _index) return;
     Haptics.tap();
     setState(() => _index = next);
-    _pill.animateWith(
-      SpringSimulation(
-        SpringDescription.withDampingRatio(mass: 1, stiffness: 380, ratio: 0.78),
-        _pill.value,
-        next.toDouble(),
-        0,
-      ),
+    _pill.animateTo(
+      next.toDouble(),
+      duration: const Duration(milliseconds: 260),
+      curve: Curves.easeOutCubic,
     );
     _tabController.forward(from: 0);
   }
 
-  Future<void> _openAdd() async {
-    Haptics.medium();
-    await Navigator.of(context).push(
-      RecedePageRoute<void>(builder: (_) => const TransactionEditorScreen()),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
-    final accent = context.select<AppState, int>((s) => s.settings.accent);
     final bottomInset = MediaQuery.paddingOf(context).bottom;
-    final tabs = <Widget>[
-      HomeTab(onOpenTab: _select),
-      const ActivityTab(),
-      const BudgetsTab(),
-      const InsightsTab(),
-      MoreTab(onOpenTab: _select),
-    ];
+    final showAdd = _index != 4;
 
     return AmbientBackground(
       child: RecedeOnPush(
@@ -134,33 +124,29 @@ class _MoneeShellState extends State<MoneeShell>
                     child: Stack(
                       fit: StackFit.expand,
                       children: [
-                        for (var i = 0; i < tabs.length; i++)
+                        for (var i = 0; i < _tabs.length; i++)
                           Offstage(
                             offstage: i != _index,
                             child: TickerMode(
                               enabled: i == _index,
-                              child: tabs[i],
+                              child: _tabs[i],
                             ),
                           ),
                       ],
                     ),
                   ),
                 ),
-                // Floating add button above the dock.
+                // Add button above the dock.
                 Positioned(
                   right: 20,
-                  bottom: bottomInset + 98,
-                  child: AnimatedScale(
-                    duration: const Duration(milliseconds: 280),
-                    curve: Curves.easeOutBack,
-                    scale: _index == 4 ? 0.0 : 1.0,
-                    child: IgnorePointer(
-                      ignoring: _index == 4,
-                      child: AnimatedOpacity(
-                        duration: const Duration(milliseconds: 200),
-                        opacity: _index == 4 ? 0 : 1,
-                        child: _AddButton(accent: Color(accent), onTap: _openAdd),
-                      ),
+                  bottom: bottomInset + 96,
+                  child: IgnorePointer(
+                    ignoring: !showAdd,
+                    child: AnimatedOpacity(
+                      duration: const Duration(milliseconds: 160),
+                      curve: Curves.easeOutCubic,
+                      opacity: showAdd ? 1 : 0,
+                      child: const _AddButton(),
                     ),
                   ),
                 ),
@@ -172,7 +158,6 @@ class _MoneeShellState extends State<MoneeShell>
                     index: _index,
                     position: _pill,
                     destinations: _destinations,
-                    accent: Color(accent),
                     onTap: _select,
                   ),
                 ),
@@ -186,217 +171,168 @@ class _MoneeShellState extends State<MoneeShell>
 }
 
 class _AddButton extends StatelessWidget {
-  final Color accent;
-  final VoidCallback onTap;
-  const _AddButton({required this.accent, required this.onTap});
+  const _AddButton();
 
   @override
   Widget build(BuildContext context) {
+    final colors = context.colors;
     return Semantics(
       button: true,
       label: 'Add transaction',
-      child: GestureDetector(
-        onTap: onTap,
-        child: Container(
-          width: 58,
-          height: 58,
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            gradient: MoneeColors.primaryGradient(accent.toARGB32()),
-            boxShadow: [
-              BoxShadow(
-                color: accent.withValues(alpha: 0.45),
-                blurRadius: 24,
-                offset: const Offset(0, 10),
-              ),
-            ],
-            border: Border.all(color: Colors.white.withValues(alpha: 0.28), width: 1),
+      child: Material(
+        color: colors.primary,
+        shape: const CircleBorder(),
+        elevation: 0,
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          customBorder: const CircleBorder(),
+          onTap: () {
+            Haptics.medium();
+            Navigator.of(context).push(
+              RecedePageRoute<void>(builder: (_) => const TransactionEditorScreen()),
+            );
+          },
+          child: SizedBox(
+            width: 56,
+            height: 56,
+            child: Icon(Icons.add_rounded, size: 28, color: colors.onPrimary),
           ),
-          child: const Icon(Icons.add_rounded, size: 30, color: Colors.white),
         ),
       ),
     );
   }
 }
 
-class _DockDestination {
-  final IconData icon;
-  final String label;
-  const _DockDestination({required this.icon, required this.label});
-}
-
 class _Dock extends StatelessWidget {
   final int index;
   final Animation<double> position;
-  final List<({IconData icon, String label})> destinations;
-  final Color accent;
+  final List<({IconData icon, IconData activeIcon, String label})> destinations;
   final ValueChanged<int> onTap;
 
   const _Dock({
     required this.index,
     required this.position,
     required this.destinations,
-    required this.accent,
     required this.onTap,
   });
 
   @override
   Widget build(BuildContext context) {
-    final dark = context.isDark;
-    final glassOn = context.select<AppState, bool>((s) => s.settings.glass);
     final bottomInset = MediaQuery.paddingOf(context).bottom;
-    final bar = Container(
-      height: 70,
-      padding: const EdgeInsets.all(6),
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: dark
-              ? [const Color(0xE6152036), const Color(0xE60B1322)]
-              : [const Color(0xF5FFFFFF), const Color(0xEDF4F7FD)],
-        ),
-        borderRadius: BorderRadius.circular(28),
-        border: Border.all(
-          color: dark ? Colors.white.withValues(alpha: 0.12) : Colors.white,
-          width: 1,
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: dark ? 0.45 : 0.14),
-            blurRadius: 30,
-            offset: const Offset(0, 14),
-          ),
-        ],
-      ),
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          final tabWidth = constraints.maxWidth / destinations.length;
-          return Stack(
-            children: [
-              AnimatedBuilder(
-                animation: position,
-                builder: (context, _) {
-                  final pos = position.value.clamp(0.0, (destinations.length - 1).toDouble());
-                  return Positioned(
-                    left: pos * tabWidth,
-                    top: 0,
-                    bottom: 0,
-                    width: tabWidth,
-                    child: Container(
-                      decoration: BoxDecoration(
-                        gradient: LinearGradient(
-                          begin: Alignment.topLeft,
-                          end: Alignment.bottomRight,
-                          colors: [
-                            accent.withValues(alpha: dark ? 0.32 : 0.24),
-                            accent.withValues(alpha: dark ? 0.15 : 0.12),
-                          ],
-                        ),
-                        borderRadius: BorderRadius.circular(22),
-                        border: Border.all(color: accent.withValues(alpha: 0.50), width: 1.2),
-                        boxShadow: [
-                          BoxShadow(
-                            color: accent.withValues(alpha: 0.24),
-                            blurRadius: 16,
-                            offset: const Offset(0, 5),
-                          ),
-                        ],
-                      ),
-                    ),
-                  );
-                },
-              ),
-              Row(
-                children: [
-                  for (var i = 0; i < destinations.length; i++)
-                    Expanded(
-                      child: _DockTab(
-                        icon: destinations[i].icon,
-                        label: destinations[i].label,
-                        selected: i == index,
-                        accent: accent,
-                        onTap: () => onTap(i),
-                      ),
-                    ),
-                ],
-              ),
-            ],
-          );
-        },
-      ),
-    );
-
-    final wrapped = glassOn
-        ? ClipRRect(
-            borderRadius: BorderRadius.circular(28),
-            child: BackdropFilter(
-              filter: ImageFilter.blur(sigmaX: 22, sigmaY: 22),
-              child: bar,
-            ),
-          )
-        : bar;
-
+    final tint = context.colors.primary;
     return Padding(
       padding: EdgeInsets.fromLTRB(16, 0, 16, 12 + bottomInset),
-      child: wrapped,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: context.softSurface,
+          borderRadius: BorderRadius.circular(Radii.lg),
+          border: Border.all(color: context.hairline),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: context.isDark ? 0.30 : 0.06),
+              blurRadius: 18,
+              offset: const Offset(0, 6),
+            ),
+          ],
+        ),
+        child: SizedBox(
+          height: 64,
+          child: Padding(
+            padding: const EdgeInsets.all(6),
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final tabWidth = constraints.maxWidth / destinations.length;
+                return Stack(
+                  children: [
+                    AnimatedBuilder(
+                      animation: position,
+                      builder: (context, _) {
+                        final pos = position.value.clamp(0.0, (destinations.length - 1).toDouble());
+                        return Positioned(
+                          left: pos * tabWidth,
+                          top: 0,
+                          bottom: 0,
+                          width: tabWidth,
+                          child: DecoratedBox(
+                            decoration: BoxDecoration(
+                              color: tint.withValues(alpha: context.isDark ? 0.16 : 0.10),
+                              borderRadius: BorderRadius.circular(Radii.md),
+                              border: Border.all(color: tint.withValues(alpha: 0.28)),
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+                    Row(
+                      children: [
+                        for (var i = 0; i < destinations.length; i++)
+                          Expanded(
+                            child: _DockTab(
+                              icon: destinations[i].icon,
+                              activeIcon: destinations[i].activeIcon,
+                              label: destinations[i].label,
+                              selected: i == index,
+                              onTap: () => onTap(i),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ],
+                );
+              },
+            ),
+          ),
+        ),
+      ),
     );
   }
 }
 
 class _DockTab extends StatelessWidget {
   final IconData icon;
+  final IconData activeIcon;
   final String label;
   final bool selected;
-  final Color accent;
   final VoidCallback onTap;
 
   const _DockTab({
     required this.icon,
+    required this.activeIcon,
     required this.label,
     required this.selected,
-    required this.accent,
     required this.onTap,
   });
 
   @override
   Widget build(BuildContext context) {
-    final dark = context.isDark;
-    final activeColor = dark ? Color.lerp(accent, Colors.white, 0.35)! : Color.lerp(accent, Colors.black, 0.42)!;
-    final inactive = context.colors.onSurfaceVariant;
+    final colors = context.colors;
+    final fg = selected ? colors.onSurface : colors.onSurfaceVariant;
     return Semantics(
       selected: selected,
       button: true,
       label: label,
-      child: Material(
-        color: Colors.transparent,
-        borderRadius: BorderRadius.circular(22),
-        child: InkWell(
-          borderRadius: BorderRadius.circular(22),
-          onTap: onTap,
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              AnimatedScale(
-                scale: selected ? 1.08 : 1.0,
-                duration: const Duration(milliseconds: 260),
-                curve: Curves.easeOutBack,
-                child: Icon(icon, size: 22, color: selected ? activeColor : inactive),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(Radii.md),
+        onTap: onTap,
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(selected ? activeIcon : icon, size: 22, color: fg),
+            const SizedBox(height: 4),
+            Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.clip,
+              style: TextStyle(
+                fontFamily: 'Manrope',
+                fontSize: 11,
+                height: 1.1,
+                letterSpacing: 0,
+                fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+                color: fg,
               ),
-              const SizedBox(height: 4),
-              AnimatedDefaultTextStyle(
-                duration: const Duration(milliseconds: 220),
-                style: TextStyle(
-                  fontFamily: 'Manrope',
-                  fontSize: 10.5,
-                  height: 1.1,
-                  fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
-                  color: selected ? activeColor : inactive,
-                ),
-                child: Text(label, maxLines: 1, overflow: TextOverflow.clip),
-              ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );

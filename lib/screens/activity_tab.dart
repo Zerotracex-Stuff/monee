@@ -152,7 +152,7 @@ class _ActivityTabState extends State<ActivityTab> {
         builder: (context, setSheetState) {
           Widget label(String text) => Padding(
                 padding: const EdgeInsets.only(top: 18, bottom: 10),
-                child: Text(text.toUpperCase(), style: context.texts.labelSmall?.copyWith(letterSpacing: 0.9)),
+                child: Text(text, style: context.texts.labelSmall),
               );
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -738,7 +738,7 @@ class _SummaryCell extends StatelessWidget {
   Widget build(BuildContext context) {
     return Column(
       children: [
-        Text(label.toUpperCase(), style: context.texts.labelSmall?.copyWith(fontSize: 10, letterSpacing: 0.8)),
+        Text(label, style: context.texts.labelSmall?.copyWith(fontSize: 11)),
         const SizedBox(height: 5),
         FittedBox(fit: BoxFit.scaleDown, child: child),
       ],
