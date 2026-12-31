@@ -29,6 +29,14 @@ android {
             signingConfig = signingConfigs.getByName("debug")
         }
     }
+
+    lint {
+        // Lint analysis of plugin sources is not needed for release packaging and
+        // crashes on AGP 9.3.1 under some JDK/lint combinations (image_picker).
+        checkReleaseBuilds = false
+        abortOnError = false
+        checkDependencies = false
+    }
 }
 
 kotlin {
