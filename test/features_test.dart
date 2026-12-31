@@ -75,4 +75,26 @@ void main() {
     expect(restored.remindersPrompted, isFalse);
     expect(settings.remindersPrompted, isFalse);
   });
+
+  test('home customization order and account picks round trip through JSON', () {
+    const settings = AppSettings(
+      homeSectionOrder: ['recent', 'balance', 'budgets'],
+      homeTotalAccountIds: ['a1'],
+      homeStripAccountIds: [],
+    );
+    final restored = AppSettings.fromJson(settings.toJson());
+    expect(restored.homeSectionOrder.sublist(0, 3), ['recent', 'balance', 'budgets']);
+    expect(restored.homeSectionOrder.length, kHomeSectionKeys.length);
+    expect(restored.homeSectionOrder.toSet(), kHomeSectionKeys.toSet());
+    expect(restored.homeTotalAccountIds, ['a1']);
+    expect(restored.homeStripAccountIds, isEmpty);
+    expect(restored.homeSections['accounts'], isTrue);
+    expect(restored.homeSections['recent'], isTrue);
+    expect(settings.copyWith(homeTotalAccountIds: null).homeTotalAccountIds, isNull);
+    final oldSettings = AppSettings.fromJson({'onboardingDone': true});
+    expect(oldSettings.homeSectionOrder, kHomeSectionKeys);
+    expect(oldSettings.homeTotalAccountIds, isNull);
+    expect(oldSettings.homeStripAccountIds, isNull);
+    expect(oldSettings.homeSections['balance'], isTrue);
+  });
 }

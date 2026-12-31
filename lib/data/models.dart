@@ -762,6 +762,19 @@ class ActivityLog {
       );
 }
 
+/// Dashboard sections in their default order. Used for Home customization.
+const List<String> kHomeSectionKeys = [
+  'balance',
+  'accounts',
+  'figures',
+  'safeToSpend',
+  'budgets',
+  'insights',
+  'goals',
+  'upcoming',
+  'recent',
+];
+
 class AppSettings {
   final String themeMode;
   final int accent;
@@ -780,6 +793,9 @@ class AppSettings {
   final String? pinHash;
   final bool pinEnabled;
   final Map<String, bool> homeSections;
+  final List<String> homeSectionOrder;
+  final List<String>? homeTotalAccountIds;
+  final List<String>? homeStripAccountIds;
   final double budgetAlertThreshold;
   final int firstDayOfWeek;
   final List<String> hiddenAccountIds;
@@ -807,12 +823,19 @@ class AppSettings {
     this.pinHash,
     this.pinEnabled = false,
     this.homeSections = const {
+      'balance': true,
+      'accounts': true,
+      'figures': true,
       'safeToSpend': true,
       'budgets': true,
       'insights': true,
       'goals': true,
       'upcoming': true,
+      'recent': true,
     },
+    this.homeSectionOrder = kHomeSectionKeys,
+    this.homeTotalAccountIds,
+    this.homeStripAccountIds,
     this.budgetAlertThreshold = 0.8,
     this.firstDayOfWeek = 1,
     this.hiddenAccountIds = const [],
@@ -841,6 +864,9 @@ class AppSettings {
     Object? pinHash = kUnset,
     bool? pinEnabled,
     Map<String, bool>? homeSections,
+    List<String>? homeSectionOrder,
+    Object? homeTotalAccountIds = kUnset,
+    Object? homeStripAccountIds = kUnset,
     double? budgetAlertThreshold,
     int? firstDayOfWeek,
     List<String>? hiddenAccountIds,
@@ -868,6 +894,9 @@ class AppSettings {
         pinHash: pinHash == kUnset ? this.pinHash : pinHash as String?,
         pinEnabled: pinEnabled ?? this.pinEnabled,
         homeSections: homeSections ?? this.homeSections,
+        homeSectionOrder: homeSectionOrder ?? this.homeSectionOrder,
+        homeTotalAccountIds: homeTotalAccountIds == kUnset ? this.homeTotalAccountIds : homeTotalAccountIds as List<String>?,
+        homeStripAccountIds: homeStripAccountIds == kUnset ? this.homeStripAccountIds : homeStripAccountIds as List<String>?,
         budgetAlertThreshold: budgetAlertThreshold ?? this.budgetAlertThreshold,
         firstDayOfWeek: firstDayOfWeek ?? this.firstDayOfWeek,
         hiddenAccountIds: hiddenAccountIds ?? this.hiddenAccountIds,
@@ -896,6 +925,9 @@ class AppSettings {
         'pinHash': pinHash,
         'pinEnabled': pinEnabled,
         'homeSections': homeSections,
+        'homeSectionOrder': homeSectionOrder,
+        'homeTotalAccountIds': homeTotalAccountIds,
+        'homeStripAccountIds': homeStripAccountIds,
         'budgetAlertThreshold': budgetAlertThreshold,
         'firstDayOfWeek': firstDayOfWeek,
         'hiddenAccountIds': hiddenAccountIds,
@@ -916,16 +948,24 @@ class AppSettings {
     }
     final rawSections = j['homeSections'];
     final sections = <String, bool>{
+      'balance': true,
+      'accounts': true,
+      'figures': true,
       'safeToSpend': true,
       'budgets': true,
       'insights': true,
       'goals': true,
       'upcoming': true,
+      'recent': true,
     };
     if (rawSections is Map) {
       rawSections.forEach((key, value) {
         sections[key.toString()] = value == true;
       });
+    }
+    final order = <String>[];
+    for (final key in [..._decodeList(j['homeSectionOrder']), ...kHomeSectionKeys]) {
+      if (kHomeSectionKeys.contains(key) && !order.contains(key)) order.add(key);
     }
     return AppSettings(
       themeMode: (j['themeMode'] ?? 'system') as String,
@@ -945,6 +985,9 @@ class AppSettings {
       pinHash: j['pinHash'] as String?,
       pinEnabled: j['pinEnabled'] == true,
       homeSections: sections,
+      homeSectionOrder: order,
+      homeTotalAccountIds: j['homeTotalAccountIds'] == null ? null : _decodeList(j['homeTotalAccountIds']),
+      homeStripAccountIds: j['homeStripAccountIds'] == null ? null : _decodeList(j['homeStripAccountIds']),
       budgetAlertThreshold: (j['budgetAlertThreshold'] as num?)?.toDouble() ?? 0.8,
       firstDayOfWeek: (j['firstDayOfWeek'] as num?)?.toInt() ?? 1,
       hiddenAccountIds: _decodeList(j['hiddenAccountIds']),

@@ -385,6 +385,28 @@ class AppState extends ChangeNotifier {
     return total;
   }
 
+  List<Account> _homeAccounts(List<String>? selected) {
+    return accounts
+        .where((a) => !a.archived && (selected == null || selected.contains(a.id)))
+        .toList(growable: false);
+  }
+
+  /// Accounts counted in the Home total balance. Null selection means every
+  /// non-archived, non-hidden account.
+  List<Account> get homeTotalAccounts => _homeAccounts(settings.homeTotalAccountIds);
+
+  /// Accounts shown in Home's horizontally scrolling balance strip.
+  List<Account> get homeStripAccounts => _homeAccounts(settings.homeStripAccountIds);
+
+  /// Total balance shown on Home, honoring the chosen accounts only.
+  double get homeTotalBalanceBase {
+    var total = 0.0;
+    for (final account in homeTotalAccounts) {
+      total += toBase(accountBalance(account.id), account.currency);
+    }
+    return total;
+  }
+
   Future<Category> _ensureBalanceCategory() async {
     final existing = categoryById(kBalanceCategory);
     if (existing != null) return existing;
@@ -477,10 +499,18 @@ class AppState extends ChangeNotifier {
     }
     _allAccounts.removeWhere((a) => a.id == accountId);
     await _db.deleteById('accounts', accountId);
-    if (settings.hiddenAccountIds.contains(accountId)) {
-      final remaining = settings.hiddenAccountIds.where((id) => id != accountId).toList();
-      settings = settings.copyWith(hiddenAccountIds: remaining);
-      if (remaining.isEmpty) _secretsRevealed = false;
+    final hiddenRemaining = settings.hiddenAccountIds.where((id) => id != accountId).toList();
+    final totalIds = settings.homeTotalAccountIds?.where((id) => id != accountId).toList();
+    final stripIds = settings.homeStripAccountIds?.where((id) => id != accountId).toList();
+    if (hiddenRemaining.length != settings.hiddenAccountIds.length ||
+        settings.homeTotalAccountIds != null ||
+        settings.homeStripAccountIds != null) {
+      settings = settings.copyWith(
+        hiddenAccountIds: hiddenRemaining,
+        homeTotalAccountIds: totalIds,
+        homeStripAccountIds: stripIds,
+      );
+      if (hiddenRemaining.isEmpty) _secretsRevealed = false;
       await _persistSettings();
     }
     _log('delete', 'account', accountId, 'Deleted account and moved its transactions');
@@ -1391,6 +1421,8 @@ class AppState extends ChangeNotifier {
       rates: settings.rates.isEmpty ? Map<String, double>.from(kFallbackRates) : settings.rates,
       onboardingDone: true,
       demoMode: true,
+      homeTotalAccountIds: null,
+      homeStripAccountIds: null,
     );
     await _persistSettings();
     Haptics.enabled = settings.haptics;
@@ -1907,6 +1939,9 @@ class AppState extends ChangeNotifier {
           rates: parsed.rates.isEmpty ? settings.rates : parsed.rates,
           hideAmounts: parsed.hideAmounts,
           homeSections: parsed.homeSections,
+          homeSectionOrder: parsed.homeSectionOrder,
+          homeTotalAccountIds: parsed.homeTotalAccountIds,
+          homeStripAccountIds: parsed.homeStripAccountIds,
           onboardingDone: true,
           demoMode: false,
         );
@@ -1974,8 +2009,12 @@ class AppState extends ChangeNotifier {
         await _db.insertAll('scanner_templates', newScanners.map((s) => s.toMap()).toList());
       }
       final validHiddenIds = _allAccounts.map((a) => a.id).toSet();
+      List<String>? validHomeIds(List<String>? ids) =>
+          ids == null ? null : ids.where(validHiddenIds.contains).toList();
       importedSettings = importedSettings.copyWith(
         hiddenAccountIds: importedSettings.hiddenAccountIds.where(validHiddenIds.contains).toList(),
+        homeTotalAccountIds: validHomeIds(importedSettings.homeTotalAccountIds),
+        homeStripAccountIds: validHomeIds(importedSettings.homeStripAccountIds),
       );
       _secretsRevealed = false;
       await updateSettings(importedSettings);

@@ -12,6 +12,7 @@ import '../widgets/ui.dart';
 import 'accounts_screen.dart';
 import 'budget_detail.dart';
 import 'goals_screen.dart';
+import 'home_customize_screen.dart';
 import 'transaction_detail.dart';
 
 class HomeTab extends StatelessWidget {
@@ -78,12 +79,17 @@ class HomeTab extends StatelessWidget {
     final recent = state.transactions.take(5).toList();
     final topCategories = categoryTotals.entries.toList()..sort((a, b) => b.value.compareTo(a.value));
 
+    final showBalance = settings.homeSections['balance'] ?? true;
+    final showAccounts = settings.homeSections['accounts'] ?? true;
+    final showFigures = settings.homeSections['figures'] ?? true;
     final showSafeToSpend = settings.homeSections['safeToSpend'] ?? true;
     final showBudgets = settings.homeSections['budgets'] ?? true;
     final showInsights = settings.homeSections['insights'] ?? true;
     final dueRecurring = state.dueRecurringCount;
     final showGoals = settings.homeSections['goals'] ?? true;
     final showUpcoming = settings.homeSections['upcoming'] ?? true;
+    final showRecent = settings.homeSections['recent'] ?? true;
+    final stripAccounts = state.homeStripAccounts;
 
     final rising = (spendChange ?? 0) > 0;
     final comparison = spendChange == null
@@ -95,51 +101,47 @@ class HomeTab extends StatelessWidget {
         ? const Color(0xFF7EE6CC)
         : const Color(0xFFE7B566);
 
-    return ListView(
-      padding: EdgeInsets.fromLTRB(20, context.topInset + 16, 20, kDockClearance + context.bottomInset + 28),
+    final headerWidget = Row(
+      crossAxisAlignment: CrossAxisAlignment.center,
       children: [
-        // Period header
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.center,
-          children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    state.formatMonthYear(now),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: context.texts.headlineMedium,
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    settings.name.trim().isEmpty ? 'Your money this month' : '${settings.name.trim()}\u2019s money this month',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: context.texts.bodySmall,
-                  ),
-                ],
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                state.formatMonthYear(now),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: context.texts.headlineMedium,
               ),
-            ),
-            GlassIconButton(
-              icon: Icons.insights_outlined,
-              tooltip: 'Insights',
-              onTap: () => onOpenTab?.call(3),
-            ),
-            const SizedBox(width: 8),
-            GlassIconButton(
-              icon: Icons.person_outline_rounded,
-              tooltip: 'Settings',
-              onTap: () => onOpenTab?.call(4),
-            ),
-          ],
+              const SizedBox(height: 4),
+              Text(
+                settings.name.trim().isEmpty ? 'Your money this month' : '${settings.name.trim()}\u2019s money this month',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: context.texts.bodySmall,
+              ),
+            ],
+          ),
         ),
-        const SizedBox(height: 20),
+        GlassIconButton(
+          icon: Icons.tune_rounded,
+          tooltip: 'Customize Home',
+          onTap: () => openHomeCustomization(context),
+        ),
+        const SizedBox(width: 8),
+        GlassIconButton(
+          icon: Icons.person_outline_rounded,
+          tooltip: 'Settings',
+          onTap: () => onOpenTab?.call(4),
+        ),
+      ],
+    );
 
-        // Balance moment: one deep-ink ledger card holding the figure and the
-        // real 14-day spend line.
-        Container(
+    final sections = <String, List<Widget>>{
+      'balance': [
+        if (showBalance)
+          Container(
           decoration: BoxDecoration(
             color: MoneeColors.heroInk,
             borderRadius: BorderRadius.circular(Radii.xl),
@@ -188,7 +190,7 @@ class HomeTab extends StatelessWidget {
                 fit: BoxFit.scaleDown,
                 alignment: Alignment.centerLeft,
                 child: MoneyText(
-                  state.totalBalanceBase,
+                  state.homeTotalBalanceBase,
                   style: const TextStyle(
                     fontFamily: 'Sora',
                     fontSize: 40,
@@ -274,10 +276,13 @@ class HomeTab extends StatelessWidget {
             ],
           ),
         ),
-
-        // Two plain figures: net and accounts.
-        const SizedBox(height: 12),
-        Row(
+      ],
+      'accounts': [
+        if (showAccounts && stripAccounts.isNotEmpty) _AccountBalanceStrip(accounts: stripAccounts),
+      ],
+      'figures': [
+        if (showFigures)
+          Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Expanded(
@@ -324,16 +329,14 @@ class HomeTab extends StatelessWidget {
             ),
           ],
         ),
-
-        // Safe to spend + cash-flow forecast
-        if (showSafeToSpend) ...[
-          const SizedBox(height: 12),
-          const SafeToSpendCard(),
-        ],
-
-        // Budgets preview
+      ],
+      'safeToSpend': [
+        if (showSafeToSpend) const SafeToSpendCard(),
+      ],
+      'budgets': [
         if (showBudgets) ...[
           SectionHeader(
+            padding: const EdgeInsets.fromLTRB(4, 0, 4, 12),
             title: 'Budgets',
             subtitle: activeBudgets.isEmpty
                 ? 'Nothing tracked yet'
@@ -470,10 +473,11 @@ class HomeTab extends StatelessWidget {
               ),
             ),
         ],
-
-        // Where money went
+      ],
+      'insights': [
         if (showInsights) ...[
           SectionHeader(
+            padding: const EdgeInsets.fromLTRB(4, 0, 4, 12),
             title: 'Where money went',
             subtitle: 'Top categories this month',
             actionLabel: 'Insights',
@@ -518,10 +522,11 @@ class HomeTab extends StatelessWidget {
                   ),
           ),
         ],
-
-        // Goals preview
+      ],
+      'goals': [
         if (showGoals) ...[
           SectionHeader(
+            padding: const EdgeInsets.fromLTRB(4, 0, 4, 12),
             title: 'Goals',
             subtitle: goals.isEmpty ? 'Nothing saved toward yet' : '${goals.length} in progress',
             actionLabel: 'See all',
@@ -618,10 +623,11 @@ class HomeTab extends StatelessWidget {
               ),
             ),
         ],
-
-        // Upcoming & unpaid
+      ],
+      'upcoming': [
         if (showUpcoming && unpaid.isNotEmpty) ...[
           SectionHeader(
+            padding: const EdgeInsets.fromLTRB(4, 0, 4, 12),
             title: 'Upcoming & unpaid',
             subtitle: '${unpaid.length} item${unpaid.length == 1 ? '' : 's'} waiting',
             actionLabel: dueRecurring > 0 ? 'Post $dueRecurring due' : 'Activity',
@@ -665,9 +671,11 @@ class HomeTab extends StatelessWidget {
             ),
           ),
         ],
-
-        // Recent activity
+      ],
+      'recent': [
+        if (showRecent) ...[
         SectionHeader(
+          padding: const EdgeInsets.fromLTRB(4, 0, 4, 12),
           title: 'Recent activity',
           subtitle: recent.isEmpty ? 'Your latest transactions' : 'Your last ${recent.length}',
           actionLabel: recent.isEmpty ? null : 'See all',
@@ -712,7 +720,142 @@ class HomeTab extends StatelessWidget {
               ],
             ),
           ),
+        ],
       ],
+    };
+
+    final order = <String>[];
+    for (final key in [...settings.homeSectionOrder, ...kHomeSectionKeys]) {
+      if (kHomeSectionKeys.contains(key) && !order.contains(key)) order.add(key);
+    }
+    final children = <Widget>[
+      headerWidget,
+      const SizedBox(height: 20),
+    ];
+    var firstSection = true;
+    for (final key in order) {
+      final parts = sections[key];
+      if (parts == null || parts.isEmpty) continue;
+      children.add(
+        Padding(
+          padding: EdgeInsets.only(top: firstSection ? 0 : 20),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: parts,
+          ),
+        ),
+      );
+      firstSection = false;
+    }
+
+    return ListView(
+      padding: EdgeInsets.fromLTRB(20, context.topInset + 16, 20, kDockClearance + context.bottomInset + 28),
+      children: children,
+    );
+  }
+}
+
+class _AccountBalanceStrip extends StatelessWidget {
+  final List<Account> accounts;
+
+  const _AccountBalanceStrip({required this.accounts});
+
+  @override
+  Widget build(BuildContext context) {
+    final state = context.watch<AppState>();
+    return SizedBox(
+      height: 84,
+      child: ListView.separated(
+        scrollDirection: Axis.horizontal,
+        clipBehavior: Clip.none,
+        itemCount: accounts.length,
+        separatorBuilder: (_, __) => const SizedBox(width: 10),
+        itemBuilder: (context, index) {
+          final account = accounts[index];
+          final color = Color(account.color);
+          final balance = state.accountBalance(account.id);
+          return SizedBox(
+            width: 152,
+            child: GlassCard(
+              radius: 18,
+              padding: const EdgeInsets.fromLTRB(13, 11, 13, 11),
+              onTap: () {
+                Haptics.tap();
+                Navigator.of(context).push(
+                  RecedePageRoute<void>(stack: true, builder: (_) => const AccountsScreen()),
+                );
+              },
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Row(
+                    children: [
+                      Container(
+                        width: 26,
+                        height: 26,
+                        decoration: BoxDecoration(
+                          color: color.withValues(alpha: 0.16),
+                          borderRadius: BorderRadius.circular(9),
+                        ),
+                        child: Icon(iconFor(account.icon), size: 15, color: color),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          account.name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: context.texts.labelMedium?.copyWith(
+                            fontWeight: FontWeight.w600,
+                            fontSize: 12,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      Expanded(
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: Alignment.centerLeft,
+                          child: MoneyText(
+                            balance,
+                            currency: account.currency,
+                            compact: true,
+                            style: context.texts.titleMedium?.copyWith(
+                              fontFamily: 'Sora',
+                              fontWeight: FontWeight.w600,
+                              fontSize: 17,
+                              letterSpacing: -0.2,
+                              color: balance < 0 ? MoneeColors.coral : context.colors.onSurface,
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 4),
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 2),
+                        child: Text(
+                          account.currency,
+                          style: context.texts.labelSmall?.copyWith(
+                            fontSize: 9.5,
+                            letterSpacing: 0.4,
+                            color: context.colors.onSurfaceVariant,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
     );
   }
 }

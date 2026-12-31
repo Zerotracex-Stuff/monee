@@ -164,7 +164,8 @@ jobs:
             echo "Offline-first personal finance app built with Flutter."
             echo
             echo "### What's new"
-            echo "- **Redesigned New transaction sheet:** the amount now sits in a focused ink card with the type switch inside it, categories live in their own strip, the optional fields share one quiet card, and the save button only lights up once an amount is entered."
+            echo "- **Account balances on Home:** a horizontally scrolling row of balance cards for each account now sits under Total balance. Each card shows the account icon, name, balance and currency (and respects Hide amounts); tap to open Accounts."
+            echo "- **Customize Home:** tap the tune button in the Home header or Settings -> Customize Home to turn any section on or off, drag sections into your own order, and choose which accounts count in Total balance and which appear in the account strip. The home-screen widget uses the same customized total."
             echo "- **Redesigned floating sheets:** adding or editing a transaction, transaction details and Accounts now arrive as true bottom-anchored sheets with a drag handle and rounded top, while the app recedes behind them; sheet pages sit on plain paper instead of showing a nested ambient glow."
             echo "- **Safe to spend & cash-flow forecast:** a new Home card turns remaining budgets and unpaid bills into one daily allowance, then previews your balance 30 days out. Tap it for the full breakdown, a 30/60-day chart, the lowest projected balance and every scheduled item. Your home-screen widget shows it too."
             echo "- **Bill reminders & auto-post recurring:** local notifications when unpaid bills and recurring payments are due, restored after reboot or app update. Turn on Bill reminders and Auto-post recurring items in Settings → Reminders; due items can also be posted in one tap from the Upcoming section on Home."

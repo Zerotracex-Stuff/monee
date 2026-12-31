@@ -90,7 +90,7 @@ class QuickActions {
     if (!_supported || !state.initialized) return;
     try {
       final hide = state.settings.hideAmounts || !state.settings.onboardingDone;
-      final balance = hide ? '••••' : state.money(state.totalBalanceBase);
+      final balance = hide ? '••••' : state.money(state.homeTotalBalanceBase);
       final subtitle = !state.settings.onboardingDone
           ? 'Tap to open Monee'
           : state.hasActiveBudgets

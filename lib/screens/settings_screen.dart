@@ -11,6 +11,7 @@ import '../theme/ambient_background.dart';
 import '../theme/app_theme.dart';
 import '../widgets/ui.dart';
 import '../widgets/update_sheet.dart';
+import 'home_customize_screen.dart';
 
 Future<String?> _askPin(
   BuildContext context, {
@@ -646,42 +647,15 @@ class SettingsScreen extends StatelessWidget {
                   subtitle: 'Masks balances until you reveal them',
                   value: s.hideAmounts,
                   onChanged: (v) => state.updateSettings(s.copyWith(hideAmounts: v)),
-                ),
-                _SwitchTile(
-                  icon: Icons.savings_rounded,
-                  title: 'Safe to spend on dashboard',
-                  subtitle: 'Show today’s allowance and the 30-day cash-flow forecast on Home',
-                  value: s.homeSections['safeToSpend'] ?? true,
-                  onChanged: (v) => state.updateSettings(s.copyWith(homeSections: {...s.homeSections, 'safeToSpend': v})),
-                ),
-                _SwitchTile(
-                  icon: Icons.donut_large_rounded,
-                  title: 'Budgets on dashboard',
-                  subtitle: 'Show budget cards on Home',
-                  value: s.homeSections['budgets'] ?? true,
-                  onChanged: (v) => state.updateSettings(s.copyWith(homeSections: {...s.homeSections, 'budgets': v})),
-                ),
-                _SwitchTile(
-                  icon: Icons.insights_rounded,
-                  title: 'Insights on dashboard',
-                  subtitle: 'Show top categories on Home',
-                  value: s.homeSections['insights'] ?? true,
-                  onChanged: (v) => state.updateSettings(s.copyWith(homeSections: {...s.homeSections, 'insights': v})),
-                ),
-                _SwitchTile(
-                  icon: Icons.flag_rounded,
-                  title: 'Goals on dashboard',
-                  subtitle: 'Show goal rings on Home',
-                  value: s.homeSections['goals'] ?? true,
-                  onChanged: (v) => state.updateSettings(s.copyWith(homeSections: {...s.homeSections, 'goals': v})),
-                ),
-                _SwitchTile(
-                  icon: Icons.schedule_rounded,
-                  title: 'Upcoming on dashboard',
-                  subtitle: 'Show unpaid and scheduled items on Home',
-                  value: s.homeSections['upcoming'] ?? true,
-                  onChanged: (v) => state.updateSettings(s.copyWith(homeSections: {...s.homeSections, 'upcoming': v})),
                   last: true,
+                ),
+                SettingTile(
+                  icon: Icons.tune_rounded,
+                  iconColor: context.colors.primary,
+                  title: 'Customize Home',
+                  subtitle: 'Show or hide sections, drag to rearrange them, and pick which accounts count in Total balance and the account strip',
+                  trailing: const Icon(Icons.chevron_right_rounded, size: 20),
+                  onTap: () => openHomeCustomization(context),
                 ),
               ],
             ),
