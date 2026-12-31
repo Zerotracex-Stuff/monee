@@ -568,7 +568,7 @@ class GoalDetailScreen extends StatelessWidget {
               ),
             ],
           ),
-          SectionHeader(title: 'Goal activity', subtitle: '${entries.length} linked transaction${entries.length == 1 ? '' : 's'}`),
+          SectionHeader(title: 'Goal activity', subtitle: '${entries.length} linked transaction${entries.length == 1 ? '' : 's'}',
           if (entries.isEmpty)
             GlassCard(
               padding: const EdgeInsets.all(18),

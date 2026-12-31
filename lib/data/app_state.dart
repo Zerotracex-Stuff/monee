@@ -3,6 +3,7 @@ import 'dart:io';
 import 'dart:math';
 
 import 'package:crypto/crypto.dart';
+import 'package:flutter/foundation.dart' show ChangeNotifier;
 import 'package:flutter/material.dart' show DateTimeRange;
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:http/http.dart' as http;

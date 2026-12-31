@@ -555,7 +555,7 @@ String? _extractBetween(String text, String before, String after) {
 
 String _fallbackTitle(String message) {
   var line = message.split(RegExp(r'[\r\n]')).first.trim();
-  line = line.replaceAll(RegExp(r'(?i)(rs\.?|inr|usd|eur|gbp|aed|sar|₹|\$|€|£)\s*[0-9]+(?:\.[0-9]{1,2})?'), '').trim();
+  line = line.replaceAll(RegExp(r'(rs\.?|inr|usd|eur|gbp|aed|sar|₹|\$|€|£)\s*[0-9]+(?:\.[0-9]{1,2})?', caseSensitive: false), '').trim();
   line = line.replaceAll(RegExp(r'\s+'), ' ');
   if (line.length > 60) line = '${line.substring(0, 57)}…';
   return line.isEmpty ? 'Parsed transaction' : line;
@@ -600,7 +600,6 @@ class _ParserPaneState extends State<_ParserPane> {
     if (matched != null) {
       final rawAmount = _extractBetween(text, matched.amountBefore, matched.amountAfter);
       if (rawAmount != null) {
-        final cleaned = rawAmount.replaceAll(RegExp(r'[^0-9.,]'), '').replaceAll(',', '.');
         amount = double.tryParse(cleaned);
       }
       title = _extractBetween(text, matched.titleBefore, matched.titleAfter) ?? '';

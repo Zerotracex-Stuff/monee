@@ -4,7 +4,6 @@ import 'package:provider/provider.dart';
 
 import '../data/app_state.dart';
 import '../data/currency.dart';
-import '../data/models.dart';
 import '../theme/ambient_background.dart';
 import '../theme/app_theme.dart';
 import '../widgets/ui.dart';

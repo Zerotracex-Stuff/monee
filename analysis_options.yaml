@@ -8,4 +8,3 @@ linter:
     library_private_types_in_public_api: false
     prefer_const_literals_to_create_immutables: false
     unnecessary_const: false
-    deprecated_member_use: false
