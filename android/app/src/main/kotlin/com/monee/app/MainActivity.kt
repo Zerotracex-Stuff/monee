@@ -5,8 +5,6 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.hardware.biometrics.BiometricManager
 import android.hardware.biometrics.BiometricPrompt
-import android.hardware.fingerprint.FingerprintManager
-import android.app.KeyguardManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -105,35 +103,18 @@ class MainActivity : FlutterActivity() {
     }
 
     private fun canBiometric(): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return false
         return try {
-            when {
-                Build.VERSION.SDK_INT >= Build.VERSION_CODES.R -> {
-                    val manager = getSystemService(BiometricManager::class.java)
-                    manager?.canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_WEAK) ==
-                        BiometricManager.BIOMETRIC_SUCCESS
-                }
-                Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q -> {
-                    val manager = getSystemService(BiometricManager::class.java)
-                    manager?.canAuthenticate() == BiometricManager.BIOMETRIC_SUCCESS
-                }
-                Build.VERSION.SDK_INT >= Build.VERSION_CODES.M -> {
-                    val fingerprint = getSystemService(FingerprintManager::class.java)
-                    val keyguard = getSystemService(KeyguardManager::class.java)
-                    fingerprint != null &&
-                        fingerprint.isHardwareDetected &&
-                        fingerprint.hasEnrolledFingerprints() &&
-                        keyguard != null &&
-                        keyguard.isDeviceSecure
-                }
-                else -> false
-            }
+            val manager = getSystemService(BiometricManager::class.java)
+            manager?.canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_WEAK) ==
+                BiometricManager.BIOMETRIC_SUCCESS
         } catch (e: Exception) {
             false
         }
     }
 
     private fun authenticateBiometric(title: String, subtitle: String, result: MethodChannel.Result) {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P || !canBiometric()) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R || !canBiometric()) {
             result.success(false)
             return
         }
@@ -147,7 +128,12 @@ class MainActivity : FlutterActivity() {
                 val prompt = BiometricPrompt.Builder(this)
                     .setTitle(title)
                     .setSubtitle(subtitle)
-                    .setNegativeButtonText("Use PIN")
+                    // Biometric with the system PIN/pattern as fallback. No
+                    // negative button is used, so no deprecated builder call.
+                    .setAllowedAuthenticators(
+                        BiometricManager.Authenticators.BIOMETRIC_WEAK or
+                            BiometricManager.Authenticators.DEVICE_CREDENTIAL
+                    )
                     .build()
                 prompt.authenticate(
                     CancellationSignal(),
