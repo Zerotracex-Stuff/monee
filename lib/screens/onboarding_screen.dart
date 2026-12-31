@@ -487,38 +487,41 @@ class _InsightPreview extends StatelessWidget {
           child: GlassCard(
             radius: 22,
             padding: const EdgeInsets.all(14),
-            child: Row(
-              children: [
-                Container(
-                  width: 44,
-                  height: 44,
-                  decoration: BoxDecoration(
-                    color: context.mutedSurface,
-                    borderRadius: BorderRadius.circular(Radii.sm),
+            child: SizedBox(
+              width: 228,
+              child: Row(
+                children: [
+                  Container(
+                    width: 44,
+                    height: 44,
+                    decoration: BoxDecoration(
+                      color: context.mutedSurface,
+                      borderRadius: BorderRadius.circular(Radii.sm),
+                    ),
+                    child: Icon(Icons.receipt_long_outlined, color: context.colors.onSurfaceVariant, size: 22),
                   ),
-                  child: Icon(Icons.receipt_long_outlined, color: context.colors.onSurfaceVariant, size: 22),
-                ),
-                const SizedBox(width: 10),
-                Flexible(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Receipt attached',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: context.texts.labelMedium?.copyWith(color: context.colors.onSurface),
-                      ),
-                      Text(
-                        'Tap to open the photo',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: context.texts.bodySmall?.copyWith(fontSize: 11),
-                      ),
-                    ],
+                  const SizedBox(width: 10),
+                  Flexible(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Receipt attached',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: context.texts.labelMedium?.copyWith(color: context.colors.onSurface),
+                        ),
+                        Text(
+                          'Tap to open the photo',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: context.texts.bodySmall?.copyWith(fontSize: 11),
+                        ),
+                      ],
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),
@@ -528,19 +531,23 @@ class _InsightPreview extends StatelessWidget {
           child: GlassCard(
             radius: 20,
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
-            child: Row(
-              children: [
-                const Icon(Icons.trending_up_rounded, color: MoneeColors.coral, size: 16),
-                const SizedBox(width: 7),
-                Flexible(
-                  child: Text(
-                    'Dining is up 18% vs last month',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: context.texts.labelMedium?.copyWith(color: context.colors.onSurface),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 280),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(Icons.trending_up_rounded, color: MoneeColors.coral, size: 16),
+                  const SizedBox(width: 7),
+                  Flexible(
+                    child: Text(
+                      'Dining is up 18% vs last month',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: context.texts.labelMedium?.copyWith(color: context.colors.onSurface),
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),
