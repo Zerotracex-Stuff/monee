@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../data/app_state.dart';
+import '../data/currency.dart';
 import '../theme/ambient_background.dart';
 import '../theme/app_theme.dart';
 import '../widgets/charts.dart';
@@ -19,6 +21,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   final PageController _controller = PageController();
   int _page = 0;
   bool _busy = false;
+  bool _showSetup = false;
 
   static const _pages = [
     (
@@ -41,19 +44,17 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     super.dispose();
   }
 
-  Future<void> _start({required bool demo}) async {
+  Future<void> _startDemo() async {
     if (_busy) return;
     setState(() => _busy = true);
-    final state = context.read<AppState>();
     try {
-      if (demo) {
-        await state.loadDemoData();
-      } else {
-        await state.seedDefaults();
-        await state.updateSettings(state.settings.copyWith(onboardingDone: true, demoMode: false));
+      await context.read<AppState>().loadDemoData();
+    } catch (_) {
+      if (mounted) {
+        setState(() => _busy = false);
+        Haptics.error();
+        showMoneeSnack(context, 'Could not load demo data', error: true);
       }
-    } finally {
-      if (mounted) setState(() => _busy = false);
     }
   }
 
@@ -61,12 +62,29 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     if (_page < _pages.length - 1) {
       _controller.nextPage(duration: const Duration(milliseconds: 420), curve: Curves.easeOutCubic);
     } else {
-      _start(demo: false);
+      setState(() => _showSetup = true);
     }
   }
 
   @override
   Widget build(BuildContext context) {
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, result) {
+        if (didPop) return;
+        if (_showSetup && !_busy) setState(() => _showSetup = false);
+      },
+      child: _showSetup
+          ? _OnboardingSetup(
+              onBack: () {
+                if (!_busy) setState(() => _showSetup = false);
+              },
+            )
+          : _buildIntro(context),
+    );
+  }
+
+  Widget _buildIntro(BuildContext context) {
     final isLast = _page == _pages.length - 1;
     return AmbientBackground(
       child: SafeArea(
@@ -78,10 +96,10 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                 children: [
                   const MoneeLogo(size: 40),
                   const SizedBox(width: 12),
-                  Text('Monee', style: context.texts.headlineSmall),
+                  Flexible(child: Text('Monee', style: context.texts.headlineSmall, maxLines: 1, overflow: TextOverflow.ellipsis)),
                   const Spacer(),
                   TextButton(
-                    onPressed: _busy ? null : () => _start(demo: false),
+                    onPressed: _busy ? null : () => setState(() => _showSetup = true),
                     child: Text('Skip', style: context.texts.labelLarge?.copyWith(color: context.colors.onSurfaceVariant)),
                   ),
                 ],
@@ -176,7 +194,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                   ),
                   const SizedBox(height: 12),
                   TextButton(
-                    onPressed: _busy ? null : () => _start(demo: true),
+                    onPressed: _busy ? null : _startDemo,
                     child: Text(
                       'Explore with demo data',
                       style: context.texts.labelLarge?.copyWith(color: context.colors.onSurfaceVariant),
@@ -186,6 +204,418 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
               ),
             ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+class _OnboardingSetup extends StatefulWidget {
+  final VoidCallback onBack;
+  const _OnboardingSetup({required this.onBack});
+
+  @override
+  State<_OnboardingSetup> createState() => _OnboardingSetupState();
+}
+
+class _OnboardingSetupState extends State<_OnboardingSetup> {
+  static const _presets = [
+    (label: 'Cash', icon: 'wallet', color: 0xFF0B7F6B, name: 'Cash'),
+    (label: 'Bank', icon: 'bank', color: 0xFF4C8FBF, name: 'Bank account'),
+    (label: 'Card', icon: 'card', color: 0xFF6E79D6, name: 'Card'),
+    (label: 'Wallet', icon: 'money', color: 0xFFD49A3F, name: 'Wallet'),
+  ];
+
+  final TextEditingController _nameController = TextEditingController();
+  final TextEditingController _accountController = TextEditingController(text: 'Cash');
+  final TextEditingController _balanceController = TextEditingController();
+  String _currency = 'USD';
+  int _preset = 0;
+  bool _accountEdited = false;
+  bool _busy = false;
+
+  @override
+  void initState() {
+    super.initState();
+    final state = context.read<AppState>();
+    final savedCurrency = state.settings.baseCurrency;
+    _currency = kCurrencies.any((c) => c.code == savedCurrency) ? savedCurrency : 'USD';
+    _nameController.text = state.settings.name;
+  }
+
+  @override
+  void dispose() {
+    _nameController.dispose();
+    _accountController.dispose();
+    _balanceController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _pickCurrency() async {
+    final chosen = await showGlassSheet<String>(context, (sheetContext) {
+      var query = '';
+      return StatefulBuilder(
+        builder: (sheetContext, setSheet) {
+          final q = query.trim().toLowerCase();
+          final list = kCurrencies
+              .where((c) => q.isEmpty || c.code.toLowerCase().contains(q) || c.name.toLowerCase().contains(q))
+              .toList();
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const SheetHeader(
+                title: 'Base currency',
+                subtitle: 'Balances, budgets and insights are shown in this currency.',
+              ),
+              TextField(
+                onChanged: (value) => setSheet(() => query = value),
+                textInputAction: TextInputAction.search,
+                style: sheetContext.texts.bodyLarge,
+                decoration: const InputDecoration(
+                  hintText: 'Search currency',
+                  prefixIcon: Icon(Icons.search_rounded, size: 20),
+                  isDense: true,
+                ),
+              ),
+              const SizedBox(height: 12),
+              if (list.isEmpty)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 18),
+                  child: Text(
+                    'No currency matches "$query".',
+                    textAlign: TextAlign.center,
+                    style: sheetContext.texts.bodySmall,
+                  ),
+                ),
+              for (final c in list)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 6),
+                  child: _CurrencyOption(
+                    code: c.code,
+                    name: c.name,
+                    symbol: c.symbol,
+                    selected: c.code == _currency,
+                    onTap: () => Navigator.of(sheetContext).pop(c.code),
+                  ),
+                ),
+            ],
+          );
+        },
+      );
+    });
+    if (chosen != null && mounted) {
+      Haptics.tap();
+      setState(() => _currency = chosen);
+    }
+  }
+
+  Future<void> _finish() async {
+    if (_busy) return;
+    final state = context.read<AppState>();
+    final balance = double.tryParse(_balanceController.text.replaceAll(',', '').trim()) ?? 0;
+    final preset = _presets[_preset];
+    final accountName = _accountController.text.trim().isEmpty ? preset.name : _accountController.text;
+    setState(() => _busy = true);
+    try {
+      await state.completeOnboarding(
+        name: _nameController.text,
+        baseCurrency: _currency,
+        accountName: accountName,
+        accountIcon: preset.icon,
+        accountColor: preset.color,
+        initialBalance: balance,
+      );
+      Haptics.success();
+    } catch (_) {
+      if (mounted) {
+        setState(() => _busy = false);
+        Haptics.error();
+        showMoneeSnack(context, 'Could not finish setup. Try again.', error: true);
+      }
+    }
+  }
+
+  Future<void> _exploreDemo() async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    try {
+      await context.read<AppState>().loadDemoData();
+    } catch (_) {
+      if (mounted) {
+        setState(() => _busy = false);
+        Haptics.error();
+        showMoneeSnack(context, 'Could not load demo data', error: true);
+      }
+    }
+  }
+
+  void _selectPreset(int index) {
+    Haptics.tap();
+    setState(() {
+      _preset = index;
+      if (!_accountEdited) _accountController.text = _presets[index].name;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AmbientScaffold(
+      body: SafeArea(
+        child: Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 8, 20, 0),
+              child: Row(
+                children: [
+                  GlassIconButton(
+                    icon: Icons.arrow_back_rounded,
+                    size: 40,
+                    iconSize: 20,
+                    onTap: _busy ? null : widget.onBack,
+                  ),
+                  const SizedBox(width: 10),
+                  const MoneeLogo(size: 34),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text('Monee', style: context.texts.titleLarge, maxLines: 1, overflow: TextOverflow.ellipsis),
+                  ),
+                ],
+              ),
+            ),
+            Expanded(
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(24, 14, 24, 20),
+                keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+                children: [
+                  Text(
+                    'Set up your ledger',
+                    style: context.texts.displaySmall?.copyWith(fontSize: 30, height: 1.15),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    'A few details so Monee starts with your numbers instead of empty defaults.',
+                    style: context.texts.bodyMedium?.copyWith(
+                      color: context.colors.onSurfaceVariant,
+                      height: 1.5,
+                    ),
+                  ),
+                  const SizedBox(height: 20),
+                  GlassCard(
+                    radius: Radii.xl,
+                    padding: const EdgeInsets.fromLTRB(16, 16, 16, 10),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Text('Your name', style: context.texts.titleSmall),
+                        const SizedBox(height: 4),
+                        Text(
+                          'Shown on your home screen. You can leave it blank.',
+                          style: context.texts.bodySmall?.copyWith(fontSize: 11.5),
+                        ),
+                        const SizedBox(height: 12),
+                        MoneeTextField(
+                          controller: _nameController,
+                          label: 'Name',
+                          hint: 'e.g. Alex',
+                          icon: Icons.person_outline_rounded,
+                          textInputAction: TextInputAction.next,
+                          textCapitalization: TextCapitalization.words,
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  GlassCard(
+                    radius: Radii.xl,
+                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                    onTap: _busy ? null : _pickCurrency,
+                    child: Row(
+                      children: [
+                        Icon(Icons.language_rounded, size: 20, color: context.colors.onSurfaceVariant),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'Base currency',
+                                style: context.texts.bodySmall?.copyWith(color: context.colors.onSurfaceVariant),
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                '$_currency · ${currencyName(_currency)}',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: context.texts.titleSmall,
+                              ),
+                            ],
+                          ),
+                        ),
+                        Icon(Icons.chevron_right_rounded, size: 18, color: context.colors.onSurfaceVariant.withValues(alpha: 0.7)),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  GlassCard(
+                    radius: Radii.xl,
+                    padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Text('First account', style: context.texts.titleSmall),
+                        const SizedBox(height: 4),
+                        Text(
+                          'Created with your starting balance so you can add transactions right away.',
+                          style: context.texts.bodySmall?.copyWith(fontSize: 11.5),
+                        ),
+                        const SizedBox(height: 12),
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 8,
+                          children: [
+                            for (var i = 0; i < _presets.length; i++)
+                              ChoicePill(
+                                label: _presets[i].label,
+                                icon: iconFor(_presets[i].icon),
+                                selected: _preset == i,
+                                onTap: () => _selectPreset(i),
+                                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                              ),
+                          ],
+                        ),
+                        const SizedBox(height: 14),
+                        MoneeTextField(
+                          controller: _accountController,
+                          label: 'Account name',
+                          hint: 'e.g. Main bank',
+                          icon: Icons.account_balance_wallet_outlined,
+                          textInputAction: TextInputAction.next,
+                          textCapitalization: TextCapitalization.words,
+                          onChanged: (_) => _accountEdited = true,
+                        ),
+                        const SizedBox(height: 12),
+                        TextField(
+                          controller: _balanceController,
+                          keyboardType: const TextInputType.numberWithOptions(decimal: true, signed: true),
+                          inputFormatters: [
+                            FilteringTextInputFormatter.allow(RegExp(r'[0-9.,-]')),
+                          ],
+                          style: context.texts.bodyLarge,
+                          decoration: InputDecoration(
+                            labelText: 'Current balance',
+                            hintText: '0.00',
+                            prefixText: '${currencySymbol(_currency)} ',
+                            prefixIcon: const Icon(Icons.payments_outlined, size: 20),
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        Text(
+                          'You can add more accounts, budgets and goals any time from More.',
+                          style: context.texts.bodySmall?.copyWith(fontSize: 11.5),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(24, 8, 24, 16),
+              child: Column(
+                children: [
+                  GradientButton(
+                    label: 'Start using Monee',
+                    icon: Icons.arrow_forward_rounded,
+                    loading: _busy,
+                    onPressed: _finish,
+                  ),
+                  const SizedBox(height: 10),
+                  TextButton(
+                    onPressed: _busy ? null : _exploreDemo,
+                    child: Text(
+                      'Explore with demo data',
+                      style: context.texts.labelLarge?.copyWith(color: context.colors.onSurfaceVariant),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _CurrencyOption extends StatelessWidget {
+  final String code;
+  final String name;
+  final String symbol;
+  final bool selected;
+  final VoidCallback onTap;
+
+  const _CurrencyOption({
+    required this.code,
+    required this.name,
+    required this.symbol,
+    required this.selected,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final tint = context.colors.primary;
+    return Material(
+      color: selected ? tint.withValues(alpha: context.isDark ? 0.16 : 0.09) : context.softSurface,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(Radii.md),
+        side: BorderSide(color: selected ? tint.withValues(alpha: 0.45) : context.hairline),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: () {
+          Haptics.tap();
+          onTap();
+        },
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          child: Row(
+            children: [
+              Container(
+                width: 36,
+                height: 36,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: context.mutedSurface,
+                  borderRadius: BorderRadius.circular(Radii.sm),
+                ),
+                child: Text(
+                  symbol,
+                  maxLines: 1,
+                  overflow: TextOverflow.clip,
+                  style: context.texts.labelMedium?.copyWith(fontWeight: FontWeight.w600),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(
+                  '$code · $name',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: context.texts.labelMedium?.copyWith(
+                    color: context.colors.onSurface,
+                    fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+                    fontSize: 13,
+                  ),
+                ),
+              ),
+              if (selected)
+                Padding(
+                  padding: const EdgeInsets.only(left: 8),
+                  child: Icon(Icons.check_circle_rounded, size: 19, color: tint),
+                ),
+            ],
+          ),
         ),
       ),
     );

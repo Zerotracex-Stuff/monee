@@ -13,6 +13,7 @@ Monee is an offline-first personal finance app built in Flutter — a ground-up 
 - **Money tools** — currency converter with live rate refresh, loan/EMI calculator, compound interest and a bill splitter.
 - **Data** — JSON backup/restore, CSV export and import, upcoming/recurring timeline and an activity log.
 - **Privacy** — everything lives in local SQLite; PIN lock and "hide amounts" mode included.
+- **Guided setup** — first-run onboarding collects your name, base currency and first account (type, name and starting balance) so the ledger starts with your numbers.
 - **Demo mode** — load a rich sample ledger from onboarding or settings; a floating **Exit demo** button clears the sample data and returns to onboarding.
 - **Quick entry** — the add-transaction screen keeps amount, type, category, account, date/time, repeat, paid state, note and receipt on one compact card, with type, account and repeat pickers in sheets.
 - **Design** — a warm neutral ramp with one mint accent, Sora figures on Manrope text, a single deep-ink balance card, slowly drifting ambient light, translucent glass cards, a blurred glass dock and sheets, shared-element receipt transitions, receding stack pages and haptics throughout.

@@ -160,6 +160,7 @@ jobs:
             echo "Offline-first personal finance app built with Flutter."
             echo
             echo "### What's new"
+            echo "- Onboarding setup for first-time users: enter your name, choose a base currency and create your first account with its starting balance before the app opens."
             echo "- Floating **Exit demo** button while exploring demo data: clears the sample ledger and returns to onboarding."
             echo "- Rebuilt transaction editor: compact amount and type bar, one quiet field card, and sheets for type, account and repeat."
             echo "- Stable release signing key and semver version codes: newer APKs install as an update over older ones."

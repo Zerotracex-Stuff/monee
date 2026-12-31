@@ -1436,8 +1436,68 @@ class AppState extends ChangeNotifier {
 
   Future<void> resetAll() async {
     await _clearAllData(keepSettings: false);
-    await seedDefaults();
     notifyListeners();
+  }
+
+  /// Creates the starter categories, smart rules and the first account from
+  /// the onboarding setup form, then marks onboarding complete.
+  Future<void> completeOnboarding({
+    required String name,
+    required String baseCurrency,
+    required String accountName,
+    required String accountIcon,
+    required int accountColor,
+    required double initialBalance,
+  }) async {
+    final now = DateTime.now();
+    final currencyCode = kCurrencies.any((c) => c.code == baseCurrency) ? baseCurrency : 'USD';
+    if (categories.isEmpty) {
+      final defaults = _defaultCategories(now);
+      categories = defaults;
+      await _db.insertAll('categories', defaults.map((c) => c.toMap()).toList());
+    }
+    if (smartTitles.isEmpty) {
+      final rules = [
+        SmartTitle(id: newId(), title: 'Starbucks', categoryId: 'cat_food', exactMatch: false, createdAt: now),
+        SmartTitle(id: newId(), title: 'Uber', categoryId: 'cat_transport', exactMatch: false, createdAt: now),
+        SmartTitle(id: newId(), title: 'Netflix', categoryId: 'cat_entertainment', exactMatch: false, createdAt: now),
+        SmartTitle(id: newId(), title: 'Salary', categoryId: 'cat_salary', exactMatch: false, createdAt: now),
+      ];
+      smartTitles = rules;
+      await _db.insertAll('smart_titles', rules.map((r) => r.toMap()).toList());
+    }
+    final cleanAccountName = accountName.trim().isEmpty ? 'Cash' : accountName.trim();
+    final cleanUserName = name.trim();
+    final safeBalance = initialBalance.isFinite ? initialBalance : 0.0;
+    if (accounts.isEmpty) {
+      await saveAccount(Account(
+        id: newId(),
+        name: cleanAccountName,
+        icon: accountIcon,
+        color: accountColor,
+        currency: currencyCode,
+        initialBalance: safeBalance,
+        sortOrder: 0,
+        archived: false,
+        createdAt: now,
+      ));
+    } else if (accounts.length == 1 && transactions.isEmpty) {
+      final only = accounts.first;
+      await saveAccount(only.copyWith(
+        name: cleanAccountName,
+        icon: accountIcon,
+        color: accountColor,
+        currency: currencyCode,
+        initialBalance: safeBalance,
+      ));
+    }
+    _log('create', 'settings', 'onboarding', 'Completed onboarding');
+    await updateSettings(settings.copyWith(
+      name: cleanUserName,
+      baseCurrency: currencyCode,
+      onboardingDone: true,
+      demoMode: false,
+    ));
   }
 
   /// Removes everything loaded for the demo and reopens onboarding so the

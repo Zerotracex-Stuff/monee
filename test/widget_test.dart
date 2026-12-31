@@ -34,5 +34,13 @@ void main() {
     await tester.pump(const Duration(milliseconds: 100));
     expect(find.text('Get started'), findsOneWidget);
     expect(find.text('Explore with demo data'), findsOneWidget);
+
+    await tester.tap(find.text('Get started'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+
+    expect(find.text('Set up your ledger'), findsOneWidget);
+    expect(find.text('Your name'), findsOneWidget);
+    expect(find.text('Start using Monee'), findsOneWidget);
   });
 }
