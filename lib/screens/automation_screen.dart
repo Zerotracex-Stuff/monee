@@ -600,6 +600,7 @@ class _ParserPaneState extends State<_ParserPane> {
     if (matched != null) {
       final rawAmount = _extractBetween(text, matched.amountBefore, matched.amountAfter);
       if (rawAmount != null) {
+        final cleaned = rawAmount.replaceAll(RegExp(r'[^0-9.,]'), '').replaceAll(',', '.');
         amount = double.tryParse(cleaned);
       }
       title = _extractBetween(text, matched.titleBefore, matched.titleAfter) ?? '';
