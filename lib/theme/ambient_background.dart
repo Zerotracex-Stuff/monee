@@ -67,7 +67,7 @@ class _AmbientBackgroundState extends State<AmbientBackground>
               ),
             ),
           ),
-        child,
+        widget.child,
       ],
     );
   }
