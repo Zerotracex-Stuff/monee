@@ -1,0 +1,161 @@
+name: Release APK
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Release tag to publish, e.g. v1.0.0'
+        required: true
+        default: 'v1.0.0'
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    name: Analyze & test
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.50.4'
+          channel: stable
+          cache: true
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Analyze
+        run: flutter analyze --no-fatal-infos --no-fatal-warnings
+
+      - name: Run tests
+        run: flutter test --reporter expanded
+
+  build-and-release:
+    name: Build APK & publish GitHub Release
+    needs: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.50.4'
+          channel: stable
+          cache: true
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Resolve version
+        id: version
+        shell: bash
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            TAG="${{ github.event.inputs.version }}"
+          else
+            TAG="${GITHUB_REF_NAME}"
+          fi
+          if [[ ! "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+ ]]; then
+            echo "Release tag must look like v1.2.3 (got '$TAG')" >&2
+            exit 1
+          fi
+          NAME="${TAG#v}"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "name=$NAME" >> "$GITHUB_OUTPUT"
+
+      - name: Build release APK
+        env:
+          APP_NAME: ${{ steps.version.outputs.name }}
+        run: |
+          flutter build apk --release \
+            --build-name="$APP_NAME" \
+            --build-number="${{ github.run_number }}"
+
+      - name: Prepare release asset
+        id: asset
+        env:
+          TAG: ${{ steps.version.outputs.tag }}
+        run: |
+          mkdir -p dist
+          ASSET="dist/Monee-${TAG}.apk"
+          cp build/app/outputs/flutter-apk/app-release.apk "$ASSET"
+          ls -lh "$ASSET"
+          echo "path=$ASSET" >> "$GITHUB_OUTPUT"
+          echo "name=Monee-${TAG}.apk" >> "$GITHUB_OUTPUT"
+
+      - name: Publish GitHub Release with APK
+        if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ steps.version.outputs.tag }}
+          ASSET: ${{ steps.asset.outputs.path }}
+          ASSET_NAME: ${{ steps.asset.outputs.name }}
+        run: |
+          NOTES_FILE="$(mktemp)"
+          {
+            echo "## Monee ${TAG}"
+            echo
+            echo "Offline-first personal finance app built with Flutter."
+            echo
+            echo "### What's inside"
+            echo "- Multi-currency accounts, transfers, income & expenses"
+            echo "- Budgets with category limits, rollover and alerts"
+            echo "- Savings, lending and borrowing goals with real ledger entries"
+            echo "- Upcoming bills, subscriptions and recurring transactions"
+            echo "- Receipt photos with shared-element hero transitions"
+            echo "- Smart title rules, templates and bank-message parser"
+            echo "- Currency converter, loan EMI, compound interest and bill splitter"
+            echo "- Backups (JSON), CSV export/import and activity log"
+            echo "- PIN lock, layered glass design, ambient light and rolling numbers"
+            echo
+            echo "### Install"
+            echo "1. Download \`${ASSET_NAME}\` below."
+            echo "2. Allow installation from this source when prompted."
+            echo "3. Open Monee and choose **Explore with demo data** or start fresh."
+            echo
+            echo "> This APK is signed with the Flutter debug keystore so it installs directly. Keep your JSON backups safe."
+          } > "$NOTES_FILE"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "$ASSET#$ASSET_NAME" --clobber
+            gh release edit "$TAG" --title "Monee $TAG" --notes-file "$NOTES_FILE"
+          else
+            gh release create "$TAG" "$ASSET#$ASSET_NAME" \
+              --title "Monee $TAG" \
+              --notes-file "$NOTES_FILE" \
+              --target "$GITHUB_SHA" \
+              --latest
+          fi
+          echo "### Release published" >> "$GITHUB_STEP_SUMMARY"
+          echo "- Tag: \`$TAG\`" >> "$GITHUB_STEP_SUMMARY"
+          echo "- APK: \`$ASSET_NAME\` ($(du -h "$ASSET" | cut -f1))" >> "$GITHUB_STEP_SUMMARY"
+          echo "- Release page: ${{ github.server_url }}/${{ github.repository }}/releases/tag/$TAG" >> "$GITHUB_STEP_SUMMARY"
