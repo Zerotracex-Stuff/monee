@@ -15,7 +15,7 @@ Future<void> openHomeCustomization(BuildContext context) {
   );
 }
 
-String _normalizedHomeOrder(List<String> raw) {
+List<String> _normalizedHomeOrder(List<String> raw) {
   final order = <String>[];
   for (final key in [...raw, ...kHomeSectionKeys]) {
     if (kHomeSectionKeys.contains(key) && !order.contains(key)) order.add(key);
