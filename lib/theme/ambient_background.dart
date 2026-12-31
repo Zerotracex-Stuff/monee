@@ -56,7 +56,9 @@ class _AmbientBackgroundState extends State<AmbientBackground>
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    _ambientOn = context.select<AppState, bool>((s) => s.settings.ambient);
+    // `select` is build-only in provider; a plain listened lookup is the
+    // supported way to read the setting when dependencies change.
+    _ambientOn = Provider.of<AppState>(context).settings.ambient;
     _tickerOn = TickerMode.of(context);
     _sync();
   }
