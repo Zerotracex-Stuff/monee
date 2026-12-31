@@ -51,20 +51,24 @@ class _RollingNumberState extends State<RollingNumber> {
       heightFactor: 1,
       child: SizedBox(
         height: lineHeight,
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          mainAxisAlignment: MainAxisAlignment.center,
-          crossAxisAlignment: CrossAxisAlignment.center,
-          children: [
-            for (var i = 0; i < chars.length; i++)
-              _RollChar(
-                key: ValueKey('pos-${chars.length - i}'),
-                char: chars[i],
-                increasing: _increasing,
-                style: style,
-                duration: widget.duration,
-              ),
-          ],
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: widget.alignment,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            mainAxisAlignment: MainAxisAlignment.center,
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              for (var i = 0; i < chars.length; i++)
+                _RollChar(
+                  key: ValueKey('pos-${chars.length - i}'),
+                  char: chars[i],
+                  increasing: _increasing,
+                  style: style,
+                  duration: widget.duration,
+                ),
+            ],
+          ),
         ),
       ),
     );

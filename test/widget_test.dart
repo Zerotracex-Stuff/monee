@@ -1,4 +1,3 @@
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:monee/data/app_state.dart';
@@ -24,11 +23,15 @@ void main() {
     expect(find.text('Continue'), findsOneWidget);
 
     await tester.tap(find.text('Continue'));
-    await tester.pump(const Duration(milliseconds: 600));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pump(const Duration(milliseconds: 100));
     expect(find.text('Budgets that\nthink ahead'), findsOneWidget);
 
     await tester.tap(find.text('Continue'));
-    await tester.pump(const Duration(milliseconds: 600));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pump(const Duration(milliseconds: 100));
     expect(find.text('Get started'), findsOneWidget);
     expect(find.text('Explore with demo data'), findsOneWidget);
   });
