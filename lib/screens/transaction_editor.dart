@@ -572,7 +572,8 @@ class _TransactionEditorScreenState extends State<TransactionEditorScreen> {
     final dark = context.isDark;
     final bg = dark ? MoneeColors.bgDark : MoneeColors.bgLight;
 
-    return AmbientScaffold(
+    return RecedeOnPush(
+      child: AmbientScaffold(
       appBar: AppBar(
         leadingWidth: 64,
         leading: Padding(
@@ -903,6 +904,7 @@ class _TransactionEditorScreenState extends State<TransactionEditorScreen> {
             ),
           ],
         ),
+      ),
       ),
     );
   }

@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../app_version.dart';
 import '../data/app_state.dart';
 import '../theme/app_theme.dart';
 import '../widgets/recede_route.dart';
 import '../widgets/ui.dart';
+import '../widgets/update_sheet.dart';
 import 'accounts_screen.dart';
 import 'automation_screen.dart';
 import 'categories_screen.dart';
@@ -208,11 +210,35 @@ class MoreTab extends StatelessWidget {
               ),
               Divider(height: 1, indent: 60, color: context.colors.outline.withValues(alpha: 0.18)),
               SettingTile(
+                icon: state.hiddenAccountCount > 0 ? Icons.shield_rounded : Icons.visibility_off_rounded,
+                iconColor: MoneeColors.indigo,
+                title: 'Hidden savings',
+                subtitle: state.hiddenAccountCount == 0
+                    ? 'Hide accounts like secret money'
+                    : '${state.hiddenAccountCount} hidden account${state.hiddenAccountCount == 1 ? '' : 's'} · ${state.secretsRevealed ? 'visible this session' : 'masked'}',
+                onTap: () {
+                  Haptics.tap();
+                  manageHiddenSavings(context);
+                },
+              ),
+              Divider(height: 1, indent: 60, color: context.colors.outline.withValues(alpha: 0.18)),
+              SettingTile(
                 icon: Icons.tune_rounded,
                 iconColor: MoneeColors.indigo,
                 title: 'Dashboard sections',
                 subtitle: 'Choose which cards appear on your Home tab',
                 onTap: () => _open(context, const SettingsScreen()),
+              ),
+              Divider(height: 1, indent: 60, color: context.colors.outline.withValues(alpha: 0.18)),
+              SettingTile(
+                icon: Icons.system_update_rounded,
+                iconColor: MoneeColors.mintDeep,
+                title: 'Updates',
+                subtitle: 'Check for a newer release and install it in place',
+                onTap: () {
+                  Haptics.tap();
+                  showUpdateSheet(context);
+                },
               ),
             ],
           ),
@@ -223,7 +249,7 @@ class MoreTab extends StatelessWidget {
             children: [
               const MoneeLogo(size: 38),
               const SizedBox(height: 8),
-              Text('Monee 1.0.0', style: context.texts.labelMedium?.copyWith(color: context.colors.onSurfaceVariant)),
+              Text('Monee $kAppVersion', style: context.texts.labelMedium?.copyWith(color: context.colors.onSurfaceVariant)),
               const SizedBox(height: 2),
               Text('Private by design · your data stays on this device', style: context.texts.bodySmall?.copyWith(fontSize: 11)),
             ],

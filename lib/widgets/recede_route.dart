@@ -5,8 +5,12 @@ import 'package:flutter/material.dart';
 /// the main shell so the transaction list visibly pushes back as a detail page
 /// opens.
 class RecedePageRoute<T> extends PageRouteBuilder<T> {
+  /// When [stack] is true the incoming page becomes a rounded card inset from
+  /// the top edge, so the receding page underneath stays visible around it —
+  /// the stacked-card effect used when adding a transaction.
   RecedePageRoute({
     required WidgetBuilder builder,
+    this.stack = false,
     super.settings,
   }) : super(
           opaque: false,
@@ -22,7 +26,7 @@ class RecedePageRoute<T> extends PageRouteBuilder<T> {
               reverseCurve: Curves.easeInCubic,
             );
             final slide = Tween<Offset>(
-              begin: const Offset(0, 0.075),
+              begin: Offset(0, stack ? 0.055 : 0.075),
               end: Offset.zero,
             ).animate(curved);
             final scale = Tween<double>(begin: 0.965, end: 1.0).animate(curved);
@@ -32,11 +36,22 @@ class RecedePageRoute<T> extends PageRouteBuilder<T> {
                 curve: const Interval(0.0, 0.55, curve: Curves.easeOut),
               ),
             );
+            Widget content = child;
+            if (stack) {
+              final topInset = MediaQuery.paddingOf(context).top;
+              content = Padding(
+                padding: EdgeInsets.only(top: topInset > 0 ? 10 : 12),
+                child: ClipRRect(
+                  borderRadius: const BorderRadius.vertical(top: Radius.circular(30)),
+                  child: child,
+                ),
+              );
+            }
             return FadeTransition(
               opacity: fade,
               child: SlideTransition(
                 position: slide,
-                child: ScaleTransition(scale: scale, child: child),
+                child: ScaleTransition(scale: scale, child: content),
               ),
             );
           },

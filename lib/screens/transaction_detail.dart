@@ -110,7 +110,7 @@ class _TransactionDetailScreenState extends State<TransactionDetailScreen> {
             onTap: () {
               Navigator.pop(sheetContext);
               Navigator.of(context).push(
-                RecedePageRoute<void>(builder: (_) => TransactionEditorScreen(txId: tx.id)),
+                RecedePageRoute<void>(stack: true, builder: (_) => TransactionEditorScreen(txId: tx.id)),
               );
             },
           ),
@@ -338,7 +338,7 @@ class _TransactionDetailScreenState extends State<TransactionDetailScreen> {
                           icon: Icons.edit_rounded,
                           onPressed: () {
                             Navigator.of(context).push(
-                              RecedePageRoute<void>(builder: (_) => TransactionEditorScreen(txId: tx.id)),
+                              RecedePageRoute<void>(stack: true, builder: (_) => TransactionEditorScreen(txId: tx.id)),
                             );
                           },
                         ),

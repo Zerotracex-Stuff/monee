@@ -94,6 +94,10 @@ jobs:
           else
             CODE="${{ github.run_number }}"
           fi
+          if ! grep -q "kAppVersion = '${NAME}'" lib/app_version.dart; then
+            echo "lib/app_version.dart kAppVersion must match release tag ${TAG} (expected '${NAME}')" >&2
+            exit 1
+          fi
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
           echo "name=$NAME" >> "$GITHUB_OUTPUT"
           echo "code=$CODE" >> "$GITHUB_OUTPUT"
@@ -160,6 +164,9 @@ jobs:
             echo "Offline-first personal finance app built with Flutter."
             echo
             echo "### What's new"
+            echo "- **Stack recede for adding transactions:** the add-transaction screen now rises as a rounded card while the ledger underneath scales back and dims; nested pickers recede it in turn."
+            echo "- **Hidden savings (secret money):** mark any account as hidden in Settings → Hidden savings or More → Hidden savings. Hidden accounts and their transactions vanish from balances, activity, insights, budgets and pickers; reveal them for the session with a PIN check, and they re-mask automatically on lock or when the app goes to the background."
+            echo "- **In-app update checker & updater:** Settings → About or More → Updates checks GitHub Releases, shows release notes, downloads the APK with progress and SHA-256 verification, then opens Android's package installer. A permission prompt lets Monee install updates from this source."
             echo "- Onboarding setup for first-time users: enter your name, choose a base currency and create your first account with its starting balance before the app opens."
             echo "- Floating **Exit demo** button while exploring demo data: clears the sample ledger and returns to onboarding."
             echo "- Rebuilt transaction editor: compact amount and type bar, one quiet field card, and sheets for type, account and repeat."
@@ -180,7 +187,8 @@ jobs:
             echo "1. Download \`${ASSET_NAME}\` below."
             echo "2. Allow installation from this source when prompted."
             echo "3. Open Monee and choose **Explore with demo data** or start fresh."
-            echo "4. Future releases are signed with the same key, so they install straight over this one."
+            echo "4. From now on, open **More → Updates** (or Settings → About → Check for updates) inside the app to download and install newer releases in place."
+            echo "5. Future releases are signed with the same key, so they install straight over this one."
             echo
             echo "> **One-time note:** builds up to v1.1.1 used a temporary CI debug key. If you have one of those installed, uninstall it once (make a JSON backup first) before installing this version; from here on updates install in place."
           } > "$NOTES_FILE"

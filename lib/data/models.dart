@@ -782,6 +782,7 @@ class AppSettings {
   final Map<String, bool> homeSections;
   final double budgetAlertThreshold;
   final int firstDayOfWeek;
+  final List<String> hiddenAccountIds;
 
   const AppSettings({
     this.themeMode = 'system',
@@ -808,6 +809,7 @@ class AppSettings {
     },
     this.budgetAlertThreshold = 0.8,
     this.firstDayOfWeek = 1,
+    this.hiddenAccountIds = const [],
   });
 
   AppSettings copyWith({
@@ -830,6 +832,7 @@ class AppSettings {
     Map<String, bool>? homeSections,
     double? budgetAlertThreshold,
     int? firstDayOfWeek,
+    List<String>? hiddenAccountIds,
   }) =>
       AppSettings(
         themeMode: themeMode ?? this.themeMode,
@@ -851,6 +854,7 @@ class AppSettings {
         homeSections: homeSections ?? this.homeSections,
         budgetAlertThreshold: budgetAlertThreshold ?? this.budgetAlertThreshold,
         firstDayOfWeek: firstDayOfWeek ?? this.firstDayOfWeek,
+        hiddenAccountIds: hiddenAccountIds ?? this.hiddenAccountIds,
       );
 
   Map<String, dynamic> toJson() => {
@@ -873,6 +877,7 @@ class AppSettings {
         'homeSections': homeSections,
         'budgetAlertThreshold': budgetAlertThreshold,
         'firstDayOfWeek': firstDayOfWeek,
+        'hiddenAccountIds': hiddenAccountIds,
       };
 
   factory AppSettings.fromJson(Map<String, dynamic> j) {
@@ -915,6 +920,7 @@ class AppSettings {
       homeSections: sections,
       budgetAlertThreshold: (j['budgetAlertThreshold'] as num?)?.toDouble() ?? 0.8,
       firstDayOfWeek: (j['firstDayOfWeek'] as num?)?.toInt() ?? 1,
+      hiddenAccountIds: _decodeList(j['hiddenAccountIds']),
     );
   }
 }

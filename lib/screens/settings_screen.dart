@@ -2,11 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
+import '../app_version.dart';
 import '../data/app_state.dart';
 import '../data/currency.dart';
 import '../theme/ambient_background.dart';
 import '../theme/app_theme.dart';
 import '../widgets/ui.dart';
+import '../widgets/update_sheet.dart';
 
 Future<String?> _askPin(
   BuildContext context, {
@@ -61,6 +63,130 @@ Future<String?> _askPin(
       },
     );
   }).whenComplete(controller.dispose);
+}
+
+Future<bool> _verifyHiddenAccess(BuildContext context) async {
+  final state = context.read<AppState>();
+  if (!state.settings.pinEnabled) return true;
+  final pin = await _askPin(
+    context,
+    title: 'Enter your PIN',
+    subtitle: 'Hidden savings are protected by your app lock.',
+    confirmLabel: 'Unlock',
+  );
+  if (pin == null || !context.mounted) return false;
+  if (!state.checkPin(pin)) {
+    Haptics.error();
+    showMoneeSnack(context, 'That PIN is incorrect', error: true);
+    return false;
+  }
+  return true;
+}
+
+Future<void> manageHiddenSavings(BuildContext context) async {
+  final state = context.read<AppState>();
+  if (state.hiddenAccountCount > 0 && !state.secretsRevealed) {
+    final ok = await _verifyHiddenAccess(context);
+    if (!ok || !context.mounted) return;
+  }
+  await showGlassSheet<void>(context, (sheetContext) {
+    return Consumer<AppState>(
+      builder: (context, state, _) {
+        final hidden = state.settings.hiddenAccountIds.toSet();
+        final accounts = state.allAccounts;
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const SheetHeader(
+              title: 'Hidden savings',
+              subtitle: 'Hidden accounts vanish from your balance, activity, insights, budgets and pickers until you reveal them.',
+            ),
+            if (accounts.isEmpty)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 10),
+                child: Text('Add an account first, then come back to hide it here.', style: context.texts.bodySmall),
+              )
+            else
+              for (final account in accounts) ...[
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 6),
+                  child: Row(
+                    children: [
+                      Container(
+                        width: 42,
+                        height: 42,
+                        decoration: BoxDecoration(
+                          color: Color(account.color).withValues(alpha: 0.16),
+                          borderRadius: BorderRadius.circular(13),
+                        ),
+                        child: Icon(iconFor(account.icon), color: Color(account.color), size: 21),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(account.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: context.texts.titleSmall),
+                            const SizedBox(height: 2),
+                            Text(
+                              state.money(state.accountBalance(account.id), currency: account.currency),
+                              style: context.texts.bodySmall?.copyWith(fontFamily: 'Sora', fontSize: 12),
+                            ),
+                          ],
+                        ),
+                      ),
+                      Switch(
+                        value: hidden.contains(account.id),
+                        onChanged: (value) {
+                          Haptics.tap();
+                          state.setAccountHidden(account.id, value);
+                        },
+                      ),
+                    ],
+                  ),
+                ),
+                Divider(height: 1, color: context.colors.outline.withValues(alpha: 0.16)),
+              ],
+            const SizedBox(height: 12),
+            Text(
+              state.settings.pinEnabled
+                  ? 'Tip: with PIN lock on, revealing or managing hidden savings asks for your PIN first. They hide again when the app locks or goes to the background.'
+                  : 'Tip: turn on PIN lock in Security to protect hidden savings with a PIN. They hide again when you reveal them and lock or leave the app.',
+              style: context.texts.bodySmall?.copyWith(fontSize: 11.5, height: 1.45),
+            ),
+            const SizedBox(height: 14),
+            if (state.hiddenAccountCount > 0)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: Text(
+                  state.secretsRevealed
+                      ? 'Hidden savings are currently visible across the app.'
+                      : 'Hidden savings are currently masked across the app.',
+                  textAlign: TextAlign.center,
+                  style: context.texts.labelSmall?.copyWith(color: context.colors.onSurfaceVariant),
+                ),
+              ),
+            SoftButton(label: 'Done', onPressed: () => Navigator.pop(sheetContext)),
+            const SizedBox(height: 8),
+          ],
+        );
+      },
+    );
+  });
+}
+
+Future<void> toggleHiddenReveal(BuildContext context, bool reveal) async {
+  final state = context.read<AppState>();
+  if (!reveal) {
+    state.hideHiddenAccounts();
+    return;
+  }
+  final ok = await _verifyHiddenAccess(context);
+  if (!ok || !context.mounted) return;
+  await state.revealHiddenAccounts();
+  if (!context.mounted) return;
+  Haptics.success();
+  showMoneeSnack(context, 'Hidden savings are visible for this session');
 }
 
 class SettingsScreen extends StatelessWidget {
@@ -510,6 +636,37 @@ class SettingsScreen extends StatelessWidget {
             ),
           ),
 
+          _Label('Hidden savings'),
+          GlassCard(
+            radius: 24,
+            padding: const EdgeInsets.symmetric(vertical: 4),
+            child: Column(
+              children: [
+                SettingTile(
+                  icon: state.hiddenAccountCount > 0 ? Icons.shield_rounded : Icons.visibility_off_rounded,
+                  iconColor: MoneeColors.indigo,
+                  title: 'Secret savings',
+                  subtitle: state.hiddenAccountCount == 0
+                      ? 'Hide accounts like secret money from balances and lists'
+                      : '${state.hiddenAccountCount} hidden account${state.hiddenAccountCount == 1 ? '' : 's'} · ${state.secretsRevealed ? 'visible this session' : 'masked across the app'}',
+                  trailing: const Icon(Icons.chevron_right_rounded, size: 20),
+                  onTap: () => manageHiddenSavings(context),
+                ),
+                if (state.hiddenAccountCount > 0) ...[
+                  Divider(height: 1, indent: 60, color: context.colors.outline.withValues(alpha: 0.18)),
+                  _SwitchTile(
+                    icon: state.secretsRevealed ? Icons.visibility_rounded : Icons.visibility_off_rounded,
+                    title: 'Reveal hidden savings',
+                    subtitle: 'Show them across the app until you hide, lock or leave',
+                    value: state.secretsRevealed,
+                    onChanged: (v) => toggleHiddenReveal(context, v),
+                    last: true,
+                  ),
+                ],
+              ],
+            ),
+          ),
+
           _Label('Security'),
           GlassCard(
             radius: 24,
@@ -592,13 +749,22 @@ class SettingsScreen extends StatelessWidget {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text('Monee', style: context.texts.titleMedium?.copyWith(fontFamily: 'Sora')),
-                          Text('Version 1.0.0 · made for everyday money clarity', style: context.texts.bodySmall?.copyWith(fontSize: 11.5)),
+                          Text('Version $kAppVersion · build $kAppBuild', style: context.texts.bodySmall?.copyWith(fontSize: 11.5)),
                         ],
                       ),
                     ),
                   ],
                 ),
-                const SizedBox(height: 14),
+                const SizedBox(height: 12),
+                SettingTile(
+                  icon: Icons.system_update_rounded,
+                  iconColor: context.colors.primary,
+                  title: 'Check for updates',
+                  subtitle: 'Look for a newer release and install it right here',
+                  trailing: const Icon(Icons.chevron_right_rounded, size: 20),
+                  onTap: () => showUpdateSheet(context),
+                ),
+                const SizedBox(height: 10),
                 Text(
                   'Monee is a complete personal finance tracker: multi-currency accounts, budgets with category limits and rollover, savings and loan goals, recurring bills, smart title rules, templates, message parsing, rich insights and encrypted-at-rest exportable backups — designed with a layered glass interface, ambient light, rolling numbers and spring-driven navigation.',
                   style: context.texts.bodySmall?.copyWith(fontSize: 12, height: 1.5),

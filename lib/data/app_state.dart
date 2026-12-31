@@ -34,15 +34,46 @@ class AppState extends ChangeNotifier {
   bool initialized = false;
   bool unlocked = false;
 
-  List<Account> accounts = [];
+  List<Account> _allAccounts = [];
   List<Category> categories = [];
-  List<Tx> transactions = [];
+  List<Tx> _allTransactions = [];
   List<Budget> budgets = [];
   List<Goal> goals = [];
   List<SmartTitle> smartTitles = [];
   List<TxTemplate> templates = [];
   List<ScannerTemplate> scannerTemplates = [];
   List<ActivityLog> activity = [];
+
+  bool _secretsRevealed = false;
+
+  /// Whether hidden savings are temporarily visible for this session.
+  bool get secretsRevealed => _secretsRevealed;
+
+  /// Every account including hidden savings. Only for the hidden-savings
+  /// manager and backup internals; normal UI reads [accounts].
+  List<Account> get allAccounts => List.unmodifiable(_allAccounts);
+
+  int get hiddenAccountCount {
+    final hidden = settings.hiddenAccountIds;
+    if (hidden.isEmpty) return 0;
+    return _allAccounts.where((a) => hidden.contains(a.id)).length;
+  }
+
+  /// Accounts visible to the normal UI. Hidden savings disappear from totals,
+  /// lists and pickers until revealed for this session.
+  List<Account> get accounts {
+    final hidden = settings.hiddenAccountIds;
+    if (_secretsRevealed || hidden.isEmpty) return _allAccounts;
+    return _allAccounts.where((a) => !hidden.contains(a.id)).toList(growable: false);
+  }
+
+  /// Transactions visible to the normal UI. Entries belonging to hidden
+  /// savings are excluded together with their account.
+  List<Tx> get transactions {
+    final hidden = settings.hiddenAccountIds;
+    if (_secretsRevealed || hidden.isEmpty) return _allTransactions;
+    return _allTransactions.where((t) => !hidden.contains(t.accountId)).toList(growable: false);
+  }
 
   Map<String, dynamic>? _undoTx;
   String? _undoLabel;
@@ -74,13 +105,13 @@ class AppState extends ChangeNotifier {
     Haptics.enabled = settings.haptics;
 
     await _db.open();
-    accounts = (await _db.selectAll('accounts', orderBy: 'sortOrder ASC'))
+    _allAccounts = (await _db.selectAll('accounts', orderBy: 'sortOrder ASC'))
         .map(Account.fromMap)
         .toList();
     categories = (await _db.selectAll('categories', orderBy: 'sortOrder ASC'))
         .map(Category.fromMap)
         .toList();
-    transactions = (await _db.selectAll('transactions', orderBy: 'date DESC'))
+    _allTransactions = (await _db.selectAll('transactions', orderBy: 'date DESC'))
         .map(Tx.fromMap)
         .toList();
     budgets = (await _db.selectAll('budgets', orderBy: 'createdAt ASC'))
@@ -113,9 +144,40 @@ class AppState extends ChangeNotifier {
 
   Future<void> updateSettings(AppSettings next) async {
     settings = next;
+    if (next.hiddenAccountIds.isEmpty) _secretsRevealed = false;
     Haptics.enabled = next.haptics;
     await _persistSettings();
     notifyListeners();
+  }
+
+  // ---------------------------------------------------------------------------
+  // Hidden savings
+  // ---------------------------------------------------------------------------
+
+  bool checkPin(String pin) => settings.pinHash == null || hashPin(pin) == settings.pinHash;
+
+  Future<void> revealHiddenAccounts() async {
+    if (_secretsRevealed) return;
+    _secretsRevealed = true;
+    notifyListeners();
+  }
+
+  void hideHiddenAccounts() {
+    if (!_secretsRevealed) return;
+    _secretsRevealed = false;
+    notifyListeners();
+  }
+
+  /// Marks or unmarks an account as hidden savings. Hidden accounts vanish
+  /// from balances, activity, insights, budgets and pickers until revealed.
+  Future<void> setAccountHidden(String accountId, bool hidden) async {
+    if (_allAccounts.every((a) => a.id != accountId)) return;
+    final next = settings.hiddenAccountIds.where((id) => id != accountId).toList();
+    if (hidden) next.add(accountId);
+    final validIds = _allAccounts.map((a) => a.id).toSet();
+    final cleaned = next.where(validIds.contains).toList();
+    if (cleaned.isEmpty) _secretsRevealed = false;
+    await updateSettings(settings.copyWith(hiddenAccountIds: cleaned));
   }
 
   // ---------------------------------------------------------------------------
@@ -133,6 +195,7 @@ class AppState extends ChangeNotifier {
   Future<void> lockApp() async {
     if (!settings.pinEnabled) return;
     unlocked = false;
+    _secretsRevealed = false;
     notifyListeners();
   }
 
@@ -257,21 +320,36 @@ class AppState extends ChangeNotifier {
   // Accounts
   // ---------------------------------------------------------------------------
 
-  Account? accountById(String? id) {
+  Account? _findAccount(String? id) {
     if (id == null) return null;
-    for (final account in accounts) {
+    for (final account in _allAccounts) {
       if (account.id == id) return account;
     }
     return null;
   }
 
-  String accountName(String? id) => accountById(id)?.name ?? 'No account';
+  /// Looks up an account visible to the current UI state. Hidden savings
+  /// return null while masked so stray references cannot show their name,
+  /// currency or balance.
+  Account? accountById(String? id) {
+    final account = _findAccount(id);
+    if (account == null) return null;
+    if (!_secretsRevealed && settings.hiddenAccountIds.contains(account.id)) return null;
+    return account;
+  }
+
+  String accountName(String? id) {
+    final account = _findAccount(id);
+    if (account == null) return 'No account';
+    if (!_secretsRevealed && settings.hiddenAccountIds.contains(account.id)) return 'Hidden savings';
+    return account.name;
+  }
 
   double accountBalance(String accountId) {
-    final account = accountById(accountId);
+    final account = _findAccount(accountId);
     if (account == null) return 0;
     var balance = account.initialBalance;
-    for (final tx in transactions) {
+    for (final tx in _allTransactions) {
       if (tx.isPaid && tx.accountId == accountId) balance += tx.amount;
     }
     return balance;
@@ -287,26 +365,26 @@ class AppState extends ChangeNotifier {
   }
 
   Future<void> saveAccount(Account account) async {
-    final existing = accounts.indexWhere((a) => a.id == account.id);
+    final existing = _allAccounts.indexWhere((a) => a.id == account.id);
     if (existing >= 0) {
-      accounts[existing] = account;
+      _allAccounts[existing] = account;
     } else {
-      accounts.add(account);
+      _allAccounts.add(account);
     }
-    accounts.sort((a, b) => a.sortOrder.compareTo(b.sortOrder));
+    _allAccounts.sort((a, b) => a.sortOrder.compareTo(b.sortOrder));
     await _db.upsert('accounts', account.toMap());
     _log('update', 'account', account.id, 'Saved account "${account.name}"');
     notifyListeners();
   }
 
   Future<bool> deleteAccount(String accountId) async {
-    if (accounts.length <= 1) return false;
-    final fallback = accounts.firstWhere((a) => a.id != accountId);
-    for (var i = 0; i < transactions.length; i++) {
-      final tx = transactions[i];
+    if (_allAccounts.length <= 1) return false;
+    final fallback = _allAccounts.firstWhere((a) => a.id != accountId);
+    for (var i = 0; i < _allTransactions.length; i++) {
+      final tx = _allTransactions[i];
       if (tx.accountId == accountId) {
         final moved = tx.copyWith(accountId: fallback.id);
-        transactions[i] = moved;
+        _allTransactions[i] = moved;
         await _db.upsert('transactions', moved.toMap());
       }
     }
@@ -316,8 +394,14 @@ class AppState extends ChangeNotifier {
         await _db.upsert('budgets', budgets[i].toMap());
       }
     }
-    accounts.removeWhere((a) => a.id == accountId);
+    _allAccounts.removeWhere((a) => a.id == accountId);
     await _db.deleteById('accounts', accountId);
+    if (settings.hiddenAccountIds.contains(accountId)) {
+      final remaining = settings.hiddenAccountIds.where((id) => id != accountId).toList();
+      settings = settings.copyWith(hiddenAccountIds: remaining);
+      if (remaining.isEmpty) _secretsRevealed = false;
+      await _persistSettings();
+    }
     _log('delete', 'account', accountId, 'Deleted account and moved its transactions');
     notifyListeners();
     return true;
@@ -330,8 +414,8 @@ class AppState extends ChangeNotifier {
     DateTime? date,
     String note = '',
   }) async {
-    final from = accountById(fromId);
-    final to = accountById(toId);
+    final from = _findAccount(fromId);
+    final to = _findAccount(toId);
     if (from == null || to == null || fromId == toId || amount <= 0) return;
     final when = date ?? DateTime.now();
     final received = convert(amount, from.currency, to.currency);
@@ -441,11 +525,11 @@ class AppState extends ChangeNotifier {
       final updated = child.copyWith(parentId: null);
       await saveCategory(updated);
     }
-    for (var i = 0; i < transactions.length; i++) {
-      final tx = transactions[i];
+    for (var i = 0; i < _allTransactions.length; i++) {
+      final tx = _allTransactions[i];
       if (tx.categoryId == categoryId) {
         final moved = tx.copyWith(categoryId: fallback);
-        transactions[i] = moved;
+        _allTransactions[i] = moved;
         await _db.upsert('transactions', moved.toMap());
       }
     }
@@ -471,22 +555,22 @@ class AppState extends ChangeNotifier {
 
   Tx? txById(String? id) {
     if (id == null) return null;
-    for (final tx in transactions) {
+    for (final tx in _allTransactions) {
       if (tx.id == id) return tx;
     }
     return null;
   }
 
   void _sortTransactions() {
-    transactions.sort((a, b) => b.date.compareTo(a.date));
+    _allTransactions.sort((a, b) => b.date.compareTo(a.date));
   }
 
   Future<void> saveTransaction(Tx tx, {bool log = true}) async {
-    final existing = transactions.indexWhere((t) => t.id == tx.id);
+    final existing = _allTransactions.indexWhere((t) => t.id == tx.id);
     if (existing >= 0) {
-      transactions[existing] = tx;
+      _allTransactions[existing] = tx;
     } else {
-      transactions.add(tx);
+      _allTransactions.add(tx);
     }
     _sortTransactions();
     await _db.upsert('transactions', tx.toMap());
@@ -501,12 +585,12 @@ class AppState extends ChangeNotifier {
     if (tx == null) return;
     _undoTx = tx.toMap();
     _undoLabel = tx.title;
-    transactions.removeWhere((t) => t.id == id);
+    _allTransactions.removeWhere((t) => t.id == id);
     await _db.deleteById('transactions', id);
     if (tx.linkedId != null) {
       final partner = txById(tx.linkedId);
       if (partner != null) {
-        transactions.removeWhere((t) => t.id == partner.id);
+        _allTransactions.removeWhere((t) => t.id == partner.id);
         await _db.deleteById('transactions', partner.id);
       }
     }
@@ -522,7 +606,7 @@ class AppState extends ChangeNotifier {
     final tx = Tx.fromMap(Map<String, dynamic>.from(snapshot));
     _undoTx = null;
     _undoLabel = null;
-    transactions.add(tx);
+    _allTransactions.add(tx);
     _sortTransactions();
     await _db.upsert('transactions', tx.toMap());
     _log('create', 'transaction', tx.id, 'Restored "${tx.title}"');
@@ -817,10 +901,10 @@ class AppState extends ChangeNotifier {
   Future<void> deleteGoal(String id) async {
     goals.removeWhere((g) => g.id == id);
     await _db.deleteById('goals', id);
-    for (var i = 0; i < transactions.length; i++) {
-      if (transactions[i].goalId == id) {
-        transactions[i] = transactions[i].copyWith(goalId: null);
-        await _db.upsert('transactions', transactions[i].toMap());
+    for (var i = 0; i < _allTransactions.length; i++) {
+      if (_allTransactions[i].goalId == id) {
+        _allTransactions[i] = _allTransactions[i].copyWith(goalId: null);
+        await _db.upsert('transactions', _allTransactions[i].toMap());
       }
     }
     _log('delete', 'goal', id, 'Deleted a goal');
@@ -836,7 +920,7 @@ class AppState extends ChangeNotifier {
     DateTime? date,
   }) async {
     if (amount <= 0) return;
-    final account = accountById(accountId) ?? (accounts.isNotEmpty ? accounts.first : null);
+    final account = _findAccount(accountId) ?? (accounts.isNotEmpty ? accounts.first : null);
     if (account == null) return;
     final when = date ?? DateTime.now();
     final title = '${goal.name} · ${add ? goal.type.addLabel : goal.type.withdrawLabel}';
@@ -969,7 +1053,7 @@ class AppState extends ChangeNotifier {
   // ---------------------------------------------------------------------------
 
   Future<void> seedDefaults() async {
-    if (accounts.isNotEmpty || categories.isNotEmpty) return;
+    if (_allAccounts.isNotEmpty || categories.isNotEmpty) return;
     final now = DateTime.now();
     final defaults = _defaultCategories(now);
     categories = defaults;
@@ -986,7 +1070,7 @@ class AppState extends ChangeNotifier {
       archived: false,
       createdAt: now,
     );
-    accounts = [account];
+    _allAccounts = [account];
     await _db.upsert('accounts', account.toMap());
 
     final rules = [
@@ -1080,12 +1164,12 @@ class AppState extends ChangeNotifier {
     }
     await _db.insertAll('categories', categories.map((c) => c.toMap()).toList());
 
-    accounts = [
+    _allAccounts = [
       Account(id: 'acc_cash', name: 'Cash', icon: 'wallet', color: 0xFF2EC4A0, currency: 'USD', initialBalance: 180, sortOrder: 0, archived: false, createdAt: now),
       Account(id: 'acc_bank', name: 'Everyday Bank', icon: 'bank', color: 0xFF60A5FA, currency: 'USD', initialBalance: 2450, sortOrder: 1, archived: false, createdAt: now),
       Account(id: 'acc_card', name: 'Travel Card', icon: 'card', color: 0xFFA855F7, currency: 'EUR', initialBalance: 320, sortOrder: 2, archived: false, createdAt: now),
     ];
-    await _db.insertAll('accounts', accounts.map((a) => a.toMap()).toList());
+    await _db.insertAll('accounts', _allAccounts.map((a) => a.toMap()).toList());
 
     final txList = <Tx>[];
     var counter = 0;
@@ -1365,9 +1449,9 @@ class AppState extends ChangeNotifier {
     // Keep reference so analyzer doesn't complain about unused local.
     assert(withPhoto.id.isNotEmpty);
 
-    transactions = txList;
+    _allTransactions = txList;
     _sortTransactions();
-    await _db.insertAll('transactions', transactions.map((t) => t.toMap()).toList());
+    await _db.insertAll('transactions', _allTransactions.map((t) => t.toMap()).toList());
 
     budgets = [
       Budget(id: 'budget_essentials', name: 'Monthly Essentials', amount: 2200, period: BudgetPeriod.monthly, startDate: today, categoryIds: const ['cat_food', 'cat_groceries', 'cat_transport', 'cat_bills', 'cat_coffee'], accountId: null, color: 0xFF2EC4A0, icon: 'essentials', pinned: true, archived: false, rollover: false, createdAt: now),
@@ -1410,9 +1494,9 @@ class AppState extends ChangeNotifier {
 
   Future<void> _clearAllData({required bool keepSettings}) async {
     await _db.clearAll();
-    accounts = [];
+    _allAccounts = [];
     categories = [];
-    transactions = [];
+    _allTransactions = [];
     budgets = [];
     goals = [];
     smartTitles = [];
@@ -1420,6 +1504,7 @@ class AppState extends ChangeNotifier {
     scannerTemplates = [];
     activity = [];
     _undoTx = null;
+    _secretsRevealed = false;
     if (!keepSettings) {
       final pin = settings.pinHash;
       final pinOn = settings.pinEnabled;
@@ -1430,6 +1515,9 @@ class AppState extends ChangeNotifier {
         pinHash: pin,
         pinEnabled: pinOn,
       );
+      await _persistSettings();
+    } else if (settings.hiddenAccountIds.isNotEmpty) {
+      settings = settings.copyWith(hiddenAccountIds: const []);
       await _persistSettings();
     }
   }
@@ -1469,7 +1557,7 @@ class AppState extends ChangeNotifier {
     final cleanAccountName = accountName.trim().isEmpty ? 'Cash' : accountName.trim();
     final cleanUserName = name.trim();
     final safeBalance = initialBalance.isFinite ? initialBalance : 0.0;
-    if (accounts.isEmpty) {
+    if (_allAccounts.isEmpty) {
       await saveAccount(Account(
         id: newId(),
         name: cleanAccountName,
@@ -1481,8 +1569,8 @@ class AppState extends ChangeNotifier {
         archived: false,
         createdAt: now,
       ));
-    } else if (accounts.length == 1 && transactions.isEmpty) {
-      final only = accounts.first;
+    } else if (_allAccounts.length == 1 && _allTransactions.isEmpty) {
+      final only = _allAccounts.first;
       await saveAccount(only.copyWith(
         name: cleanAccountName,
         icon: accountIcon,
@@ -1504,7 +1592,7 @@ class AppState extends ChangeNotifier {
   /// person can start with their own ledger or explore the demo again.
   Future<void> exitDemoMode() async {
     await _clearAllData(keepSettings: true);
-    await updateSettings(settings.copyWith(demoMode: false, onboardingDone: false));
+    await updateSettings(settings.copyWith(demoMode: false, onboardingDone: false, hiddenAccountIds: const []));
   }
 
   // ---------------------------------------------------------------------------
@@ -1514,9 +1602,9 @@ class AppState extends ChangeNotifier {
   BackupBundle buildBackup() => BackupBundle(
         version: 1,
         exportedAt: DateTime.now().toIso8601String(),
-        accounts: accounts,
+        accounts: _allAccounts,
         categories: categories,
-        transactions: transactions,
+        transactions: _allTransactions,
         budgets: budgets,
         goals: goals,
         smartTitles: smartTitles,
@@ -1579,18 +1667,18 @@ class AppState extends ChangeNotifier {
       if (replace) {
         await _db.clearAll();
       }
-      final existingAccountIds = replace ? <String>{} : accounts.map((a) => a.id).toSet();
+      final existingAccountIds = replace ? <String>{} : _allAccounts.map((a) => a.id).toSet();
       final existingCategoryIds = replace ? <String>{} : categories.map((c) => c.id).toSet();
-      final existingTxIds = replace ? <String>{} : transactions.map((t) => t.id).toSet();
+      final existingTxIds = replace ? <String>{} : _allTransactions.map((t) => t.id).toSet();
 
       final accountsToAdd = newAccounts.where((a) => !existingAccountIds.contains(a.id)).toList();
       final categoriesToAdd = newCategories.where((c) => !existingCategoryIds.contains(c.id)).toList();
       final txToAdd = newTx.where((t) => !existingTxIds.contains(t.id)).toList();
 
       if (replace) {
-        accounts = newAccounts;
+        _allAccounts = newAccounts;
         categories = newCategories;
-        transactions = newTx;
+        _allTransactions = newTx;
         budgets = newBudgets;
         goals = newGoals;
         smartTitles = newTitles;
@@ -1598,9 +1686,9 @@ class AppState extends ChangeNotifier {
         scannerTemplates = newScanners;
         activity = newActivity;
       } else {
-        accounts.addAll(accountsToAdd);
+        _allAccounts.addAll(accountsToAdd);
         categories.addAll(categoriesToAdd);
-        transactions.addAll(txToAdd);
+        _allTransactions.addAll(txToAdd);
         for (final b in newBudgets) {
           if (!budgets.any((e) => e.id == b.id)) budgets.add(b);
         }
@@ -1635,8 +1723,13 @@ class AppState extends ChangeNotifier {
         await _db.insertAll('templates', newTemplates.map((t) => t.toMap()).toList());
         await _db.insertAll('scanner_templates', newScanners.map((s) => s.toMap()).toList());
       }
+      final validHiddenIds = _allAccounts.map((a) => a.id).toSet();
+      importedSettings = importedSettings.copyWith(
+        hiddenAccountIds: importedSettings.hiddenAccountIds.where(validHiddenIds.contains).toList(),
+      );
+      _secretsRevealed = false;
       await updateSettings(importedSettings);
-      if (accounts.isEmpty) await seedDefaults();
+      if (_allAccounts.isEmpty) await seedDefaults();
       _log('create', 'backup', 'restore', 'Restored a backup with ${txToAdd.length} transactions');
       notifyListeners();
       return true;
@@ -1649,7 +1742,7 @@ class AppState extends ChangeNotifier {
     final buffer = StringBuffer('date,title,amount,currency,account,category,type,paid,note\n');
     String esc(String value) => '"${value.replaceAll('"', '""')}"';
     for (final tx in transactions) {
-      final account = accountById(tx.accountId);
+      final account = _findAccount(tx.accountId);
       final currency = account?.currency ?? settings.baseCurrency;
       buffer.writeln([
         esc(tx.date.toIso8601String()),
@@ -1703,7 +1796,7 @@ class AppState extends ChangeNotifier {
     var start = 0;
     final header = _parseCsvLine(lines.first).map((e) => e.toLowerCase().trim()).toList();
     if (header.contains('date') || header.contains('title')) start = 1;
-    if (accounts.isEmpty) await seedDefaults();
+    if (_allAccounts.isEmpty) await seedDefaults();
     for (var i = start; i < lines.length; i++) {
       final cells = _parseCsvLine(lines[i]);
       if (cells.length < 3) continue;
@@ -1717,12 +1810,12 @@ class AppState extends ChangeNotifier {
       final note = cells.length > 8 ? cells[8].trim() : '';
 
       Account? account;
-      for (final a in accounts) {
+      for (final a in _allAccounts) {
         if (a.name.toLowerCase() == accountName.toLowerCase()) account = a;
       }
-      account ??= accounts.first;
+      account ??= _allAccounts.first;
       if (currency != account.currency) {
-        final existing = accounts.where((a) => a.currency == currency).toList();
+        final existing = _allAccounts.where((a) => a.currency == currency).toList();
         if (existing.isNotEmpty) {
           account = existing.first;
         }
@@ -1770,7 +1863,7 @@ class AppState extends ChangeNotifier {
         interval: 1,
         goalContribution: false,
       );
-      transactions.add(tx);
+      _allTransactions.add(tx);
       await _db.upsert('transactions', tx.toMap());
       imported++;
     }

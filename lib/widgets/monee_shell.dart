@@ -80,6 +80,16 @@ class _MoneeShellState extends State<MoneeShell>
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.paused) {
       _pausedAt = DateTime.now();
+      final app = context.read<AppState>();
+      if (app.secretsRevealed) {
+        // Never leave hidden savings visible in the app switcher or after the
+        // app is backgrounded: re-mask them and close any open detail routes.
+        app.hideHiddenAccounts();
+        final navigator = Navigator.of(context);
+        if (navigator.canPop()) {
+          navigator.popUntil((route) => route.isFirst);
+        }
+      }
     } else if (state == AppLifecycleState.resumed) {
       final pausedAt = _pausedAt;
       _pausedAt = null;
@@ -270,7 +280,10 @@ class _AddButton extends StatelessWidget {
           onTap: () {
             Haptics.medium();
             Navigator.of(context).push(
-              RecedePageRoute<void>(builder: (_) => const TransactionEditorScreen()),
+              RecedePageRoute<void>(
+                stack: true,
+                builder: (_) => const TransactionEditorScreen(),
+              ),
             );
           },
           child: SizedBox(

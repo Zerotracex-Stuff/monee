@@ -76,6 +76,11 @@ kotlin {
     }
 }
 
+dependencies {
+    // FileProvider backs the in-app APK updater in MainActivity.
+    implementation("androidx.core:core-ktx:1.16.0")
+}
+
 flutter {
     source = "../.."
 }
