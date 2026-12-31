@@ -101,7 +101,7 @@ class _TransactionEditorScreenState extends State<TransactionEditorScreen> {
       case TxType.subscription:
       case TxType.repetitive:
       case TxType.credit:
-        return state.categories.where((c) => !c.isIncome && c.id != kTransferCategory).toList();
+        return state.categories.where((c) => !c.isIncome && c.id != kTransferCategory && c.id != kBalanceCategory).toList();
       case TxType.income:
         return state.categories.where((c) => c.isIncome).toList();
       case TxType.debt:

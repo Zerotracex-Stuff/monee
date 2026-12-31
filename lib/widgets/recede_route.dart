@@ -8,6 +8,8 @@ class RecedePageRoute<T> extends PageRouteBuilder<T> {
   /// When [stack] is true the incoming page becomes a rounded card inset from
   /// the top edge, so the receding page underneath stays visible around it —
   /// the stacked-card effect used when adding a transaction.
+  final bool stack;
+
   RecedePageRoute({
     required WidgetBuilder builder,
     this.stack = false,

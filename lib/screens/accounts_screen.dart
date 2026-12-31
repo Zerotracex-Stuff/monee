@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../data/app_state.dart';
@@ -15,6 +14,11 @@ class AccountsScreen extends StatelessWidget {
   Future<void> _openEditor(BuildContext context, {Account? account}) async {
     Haptics.tap();
     await showGlassSheet<void>(context, (_) => _AccountEditorSheet(account: account));
+  }
+
+  Future<void> _openBalanceCorrection(BuildContext context, Account account) async {
+    Haptics.tap();
+    await showGlassSheet<void>(context, (_) => _BalanceCorrectionSheet(account: account));
   }
 
   Future<void> _confirmDelete(BuildContext context, Account account) async {
@@ -44,6 +48,16 @@ class AccountsScreen extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           SheetHeader(title: account.name, subtitle: '${account.currency} · ${currencyName(account.currency)}'),
+          SettingTile(
+            icon: Icons.tune_rounded,
+            title: 'Update current balance',
+            subtitle: 'Enter your latest remaining balance and post the difference',
+            iconColor: MoneeColors.mintDeep,
+            onTap: () {
+              Navigator.pop(sheetContext);
+              _openBalanceCorrection(context, account);
+            },
+          ),
           SettingTile(
             icon: Icons.edit_rounded,
             title: 'Edit account',
@@ -458,6 +472,192 @@ class _AccountEditorSheetState extends State<_AccountEditorSheet> {
           ],
         ),
         const SizedBox(height: 8),
+      ],
+    );
+  }
+}
+
+
+class _BalanceCorrectionSheet extends StatefulWidget {
+  final Account account;
+  const _BalanceCorrectionSheet({required this.account});
+
+  @override
+  State<_BalanceCorrectionSheet> createState() => _BalanceCorrectionSheetState();
+}
+
+class _BalanceCorrectionSheetState extends State<_BalanceCorrectionSheet> {
+  late final TextEditingController _balanceController;
+  final TextEditingController _noteController = TextEditingController();
+  bool _saving = false;
+
+  static String _initialBalance(double value) {
+    final rounded = (value * 100).round() / 100;
+    if (rounded == rounded.roundToDouble()) return rounded.toStringAsFixed(0);
+    return rounded.toStringAsFixed(2);
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    final current = context.read<AppState>().accountBalance(widget.account.id);
+    _balanceController = TextEditingController(text: _initialBalance(current));
+  }
+
+  @override
+  void dispose() {
+    _balanceController.dispose();
+    _noteController.dispose();
+    super.dispose();
+  }
+
+  double? get _entered => double.tryParse(_balanceController.text.replaceAll(',', '').trim());
+
+  Future<void> _apply() async {
+    if (_saving) return;
+    final target = _entered;
+    if (target == null || !target.isFinite) {
+      Haptics.error();
+      showMoneeSnack(context, 'Enter a valid remaining balance', error: true);
+      return;
+    }
+    final state = context.read<AppState>();
+    final navigator = Navigator.of(context);
+    final messenger = navigator.context;
+    setState(() => _saving = true);
+    final tx = await state.correctAccountBalance(
+      widget.account.id,
+      target,
+      note: _noteController.text,
+    );
+    if (!mounted) return;
+    if (tx == null) {
+      setState(() => _saving = false);
+      Haptics.tap();
+      showMoneeSnack(context, 'Balance already matches');
+      return;
+    }
+    Haptics.success();
+    navigator.pop();
+    showMoneeSnack(messenger, 'Balance updated to ${state.money(target, currency: widget.account.currency)}');
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final state = context.watch<AppState>();
+    final account = widget.account;
+    final current = state.accountBalance(account.id);
+    final entered = _entered;
+    final diff = entered == null || !entered.isFinite ? null : entered - current;
+    final unchanged = diff == null || diff.abs() < 0.005;
+    final diffText = diff == null
+        ? '—'
+        : unchanged
+            ? 'No change'
+            : '${diff > 0 ? '+' : '-'}${state.money(diff.abs(), currency: account.currency)}';
+    final diffColor = unchanged
+        ? context.colors.onSurfaceVariant
+        : (diff > 0 ? MoneeColors.mintDeep : MoneeColors.coral);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SheetHeader(
+          title: 'Update current balance',
+          subtitle: '${account.name} · enter what is actually left. Monee posts one balance correction for the difference so your history stays intact.',
+        ),
+        MoneeTextField(
+          controller: _balanceController,
+          label: 'Latest remaining balance',
+          hint: '0.00',
+          icon: Icons.account_balance_wallet_rounded,
+          keyboardType: const TextInputType.numberWithOptions(decimal: true, signed: true),
+          textInputAction: TextInputAction.next,
+          autofocus: true,
+          onChanged: (_) => setState(() {}),
+        ),
+        const SizedBox(height: 12),
+        MoneeTextField(
+          controller: _noteController,
+          label: 'Note (optional)',
+          hint: 'e.g. Counted cash in wallet',
+          icon: Icons.notes_rounded,
+          textInputAction: TextInputAction.done,
+        ),
+        const SizedBox(height: 14),
+        GlassCard(
+          radius: 20,
+          padding: const EdgeInsets.all(14),
+          child: Column(
+            children: [
+              _BalancePreviewRow(
+                label: 'Balance in Monee',
+                value: state.money(current, currency: account.currency),
+                color: context.colors.onSurface,
+              ),
+              const SizedBox(height: 10),
+              _BalancePreviewRow(
+                label: 'Correction',
+                value: diffText,
+                color: diffColor,
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 8),
+        Text(
+          'This keeps every past transaction and adds a paid “Balance correction” entry in Activity. Corrections are left out of budgets and spending insights.',
+          style: context.texts.bodySmall?.copyWith(fontSize: 11.5, height: 1.45),
+        ),
+        const SizedBox(height: 16),
+        Row(
+          children: [
+            Expanded(
+              child: SoftButton(label: 'Cancel', onPressed: _saving ? null : () => Navigator.pop(context)),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              flex: 2,
+              child: GradientButton(
+                label: 'Apply correction',
+                icon: Icons.check_rounded,
+                loading: _saving,
+                onPressed: _saving ? null : _apply,
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 8),
+      ],
+    );
+  }
+}
+
+class _BalancePreviewRow extends StatelessWidget {
+  final String label;
+  final String value;
+  final Color color;
+
+  const _BalancePreviewRow({required this.label, required this.value, required this.color});
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        Expanded(
+          child: Text(label, style: context.texts.bodySmall?.copyWith(fontSize: 12)),
+        ),
+        const SizedBox(width: 8),
+        Flexible(
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerRight,
+            child: Text(
+              value,
+              style: context.texts.titleSmall?.copyWith(fontFamily: 'Sora', color: color, fontWeight: FontWeight.w700),
+            ),
+          ),
+        ),
       ],
     );
   }

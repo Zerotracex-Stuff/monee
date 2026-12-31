@@ -80,7 +80,7 @@ class _InsightsTabState extends State<InsightsTab> {
     Tx? biggest;
 
     for (final tx in state.transactions) {
-      if (tx.type == TxType.transfer) continue;
+      if (tx.type == TxType.transfer || tx.categoryId == kBalanceCategory) continue;
       if (tx.date.isBefore(range.start) || !tx.date.isBefore(range.end)) continue;
       if (!tx.isPaid) continue;
       final currency = state.accountById(tx.accountId)?.currency ?? base;
@@ -105,7 +105,7 @@ class _InsightsTabState extends State<InsightsTab> {
     final prevRange = _rangeFor(state, range.start.subtract(const Duration(days: 1)), _period, 0);
     var prevExpense = 0.0;
     for (final tx in state.transactions) {
-      if (!tx.isPaid || tx.type == TxType.transfer || tx.amount >= 0) continue;
+      if (!tx.isPaid || tx.type == TxType.transfer || tx.categoryId == kBalanceCategory || tx.amount >= 0) continue;
       if (tx.date.isBefore(prevRange.start) || !tx.date.isBefore(prevRange.end)) continue;
       prevExpense += state.toBase(-tx.amount, state.accountById(tx.accountId)?.currency ?? base);
     }
@@ -138,7 +138,7 @@ class _InsightsTabState extends State<InsightsTab> {
       }
     }
     for (final tx in state.transactions) {
-      if (!tx.isPaid || tx.type == TxType.transfer) continue;
+      if (!tx.isPaid || tx.type == TxType.transfer || tx.categoryId == kBalanceCategory) continue;
       if (tx.date.isBefore(range.start) || !tx.date.isBefore(range.end)) continue;
       final idx = ((tx.date.difference(range.start).inDays / step).floor()).clamp(0, bucketCount - 1);
       final amount = state.toBase(tx.amount, state.accountById(tx.accountId)?.currency ?? base);
@@ -161,7 +161,7 @@ class _InsightsTabState extends State<InsightsTab> {
     // Daily spend series for the selected year (for the heatmap: trailing 16 weeks up to range end or today)
     final heatmapDaily = <DateTime, double>{};
     for (final tx in state.transactions) {
-      if (!tx.isPaid || tx.type == TxType.transfer || tx.amount >= 0) continue;
+      if (!tx.isPaid || tx.type == TxType.transfer || tx.categoryId == kBalanceCategory || tx.amount >= 0) continue;
       final day = state.dateOnly(tx.date);
       heatmapDaily[day] = (heatmapDaily[day] ?? 0) + state.toBase(-tx.amount, state.accountById(tx.accountId)?.currency ?? base);
     }

@@ -30,7 +30,7 @@ class HomeTab extends StatelessWidget {
     var prevExpense = 0.0;
     final categoryTotals = <String, double>{};
     for (final tx in state.transactions) {
-      if (!tx.isPaid || tx.type == TxType.transfer) continue;
+      if (!tx.isPaid || tx.type == TxType.transfer || tx.categoryId == kBalanceCategory) continue;
       final currency = state.accountById(tx.accountId)?.currency ?? settings.baseCurrency;
       final base = state.toBase(tx.amount, currency);
       if (!tx.date.isBefore(monthStart) && tx.date.isBefore(nextMonth)) {
@@ -51,7 +51,7 @@ class HomeTab extends StatelessWidget {
     // Daily expense trend for the last 14 days, drawn only when real data exists.
     final spark = List<double>.filled(14, 0);
     for (final tx in state.transactions) {
-      if (!tx.isPaid || tx.type == TxType.transfer || tx.amount >= 0) continue;
+      if (!tx.isPaid || tx.type == TxType.transfer || tx.categoryId == kBalanceCategory || tx.amount >= 0) continue;
       final day = state.dateOnly(tx.date);
       final diff = state.dateOnly(now).difference(day).inDays;
       if (diff >= 0 && diff < 14) {

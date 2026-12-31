@@ -47,6 +47,8 @@ IconData iconFor(String name) {
       return Icons.currency_exchange_rounded;
     case 'category':
       return Icons.category_rounded;
+    case 'balance':
+      return Icons.balance_rounded;
     case 'work':
       return Icons.work_rounded;
     case 'brush':

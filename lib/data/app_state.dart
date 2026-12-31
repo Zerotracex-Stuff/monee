@@ -364,6 +364,66 @@ class AppState extends ChangeNotifier {
     return total;
   }
 
+  Future<Category> _ensureBalanceCategory() async {
+    final existing = categoryById(kBalanceCategory);
+    if (existing != null) return existing;
+    final now = DateTime.now();
+    final category = Category(
+      id: kBalanceCategory,
+      name: 'Balance correction',
+      color: 0xFF94A3B8,
+      icon: 'balance',
+      isIncome: false,
+      parentId: null,
+      sortOrder: categories.isEmpty ? 0 : categories.map((c) => c.sortOrder).reduce((a, b) => a > b ? a : b) + 1,
+      createdAt: now,
+    );
+    categories.add(category);
+    await _db.upsert('categories', category.toMap());
+    return category;
+  }
+
+  /// Reconciles an account to [newBalance] by posting one paid "Balance
+  /// correction" adjustment for the difference. The account's starting balance
+  /// and past transactions stay untouched. Returns null when the ledger
+  /// already matches [newBalance].
+  Future<Tx?> correctAccountBalance(
+    String accountId,
+    double newBalance, {
+    String note = '',
+    DateTime? date,
+  }) async {
+    final account = _findAccount(accountId);
+    if (account == null || !newBalance.isFinite) return null;
+    final current = accountBalance(accountId);
+    final diff = double.parse((newBalance - current).toStringAsFixed(2));
+    if (diff.abs() < 0.005) return null;
+    await _ensureBalanceCategory();
+    final now = DateTime.now();
+    final when = date ?? now;
+    final trimmedNote = note.trim();
+    final tx = Tx(
+      id: newId(),
+      title: 'Balance correction',
+      amount: diff,
+      categoryId: kBalanceCategory,
+      accountId: accountId,
+      note: trimmedNote.isEmpty
+          ? 'Adjusted ${account.name} to ${newBalance.toStringAsFixed(2)} ${account.currency}'
+          : trimmedNote,
+      date: when,
+      createdAt: now,
+      updatedAt: now,
+      isPaid: true,
+      type: diff >= 0 ? TxType.income : TxType.expense,
+      recurrence: Recurrence.none,
+      interval: 1,
+      goalContribution: false,
+    );
+    await saveTransaction(tx);
+    return tx;
+  }
+
   Future<void> saveAccount(Account account) async {
     final existing = _allAccounts.indexWhere((a) => a.id == account.id);
     if (existing >= 0) {
@@ -493,8 +553,9 @@ class AppState extends ChangeNotifier {
     return categoryId;
   }
 
-  List<Category> get mainExpenseCategories =>
-      categories.where((c) => c.parentId == null && !c.isIncome).toList();
+  List<Category> get mainExpenseCategories => categories
+      .where((c) => c.parentId == null && !c.isIncome && c.id != kTransferCategory && c.id != kBalanceCategory)
+      .toList();
 
   List<Category> get mainIncomeCategories =>
       categories.where((c) => c.parentId == null && c.isIncome).toList();
@@ -707,7 +768,7 @@ class AppState extends ChangeNotifier {
     var total = 0.0;
     for (final tx in transactions) {
       if (!tx.isPaid) continue;
-      if (tx.type == TxType.transfer) continue;
+      if (tx.type == TxType.transfer || tx.categoryId == kBalanceCategory) continue;
       if (tx.amount <= 0) continue;
       if (tx.date.isBefore(start) || !tx.date.isBefore(end)) continue;
       if (accountId != null && tx.accountId != accountId) continue;
@@ -720,7 +781,7 @@ class AppState extends ChangeNotifier {
     var total = 0.0;
     for (final tx in transactions) {
       if (!tx.isPaid) continue;
-      if (tx.type == TxType.transfer) continue;
+      if (tx.type == TxType.transfer || tx.categoryId == kBalanceCategory) continue;
       if (tx.amount >= 0) continue;
       if (tx.date.isBefore(start) || !tx.date.isBefore(end)) continue;
       if (accountId != null && tx.accountId != accountId) continue;
@@ -788,6 +849,7 @@ class AppState extends ChangeNotifier {
 
   bool _txMatchesBudget(Tx tx, Budget budget) {
     if (!tx.isPaid) return false;
+    if (tx.categoryId == kBalanceCategory) return false;
     if (tx.amount >= 0) return false;
     if (tx.type == TxType.transfer || tx.type == TxType.credit || tx.type == TxType.debt) return false;
     if (budget.accountId != null && tx.accountId != budget.accountId) return false;
