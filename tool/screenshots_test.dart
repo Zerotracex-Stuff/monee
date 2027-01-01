@@ -358,6 +358,7 @@ void main() {
         request: upiRequest,
         payHandler: (_) async => false,
       ),
+      scrollable: false,
     );
     await _frames(tester, 14);
     await _shot(tester, 'scan_pay');

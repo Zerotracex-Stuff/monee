@@ -9,6 +9,7 @@ import 'package:monee/data/upi.dart';
 import 'package:monee/data/upi_launcher.dart';
 import 'package:monee/screens/scan_pay_flow.dart';
 import 'package:monee/theme/app_theme.dart';
+import 'package:monee/widgets/transaction_tile.dart';
 import 'package:monee/widgets/ui.dart';
 import 'package:provider/provider.dart';
 
@@ -440,6 +441,7 @@ void main() {
                           return true;
                         },
                       ),
+                      scrollable: false,
                     );
                   },
                   child: const Text('open sheet'),
@@ -530,6 +532,7 @@ void main() {
                           return true;
                         },
                       ),
+                      scrollable: false,
                     );
                   },
                   child: const Text('open sheet'),
@@ -623,6 +626,7 @@ void main() {
                           return false;
                         },
                       ),
+                      scrollable: false,
                     );
                   },
                   child: const Text('open sheet'),
@@ -674,6 +678,7 @@ void main() {
                           return true;
                         },
                       ),
+                      scrollable: false,
                     );
                   },
                   child: const Text('open sheet'),
@@ -742,6 +747,79 @@ void main() {
       expect(payload['subtitle'], 'Tap to open Monee');
       expect(payload['scanPayEnabled'], isFalse);
       expect(jsonDecode(payload['accounts']! as String), isEmpty);
+    });
+  });
+
+  group('Activity amounts', () {
+    testWidgets('expenses keep a minus sign even when displayed as absolute values', (tester) async {
+      final state = _TestScanPayState();
+      await tester.pumpWidget(
+        ChangeNotifierProvider<AppState>.value(
+          value: state,
+          child: MaterialApp(
+            theme: AppTheme.light,
+            home: const Scaffold(
+              body: Column(
+                children: [
+                  MoneyText(-450, currency: 'INR', signed: true, absolute: true),
+                  MoneyText(1200, currency: 'INR', signed: true, absolute: true),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('-₹450.00'), findsOneWidget);
+      expect(find.text('+₹1,200.00'), findsOneWidget);
+      expect(find.text('+₹450.00'), findsNothing);
+    });
+
+    testWidgets('activity tiles color expenses red and income mint', (tester) async {
+      final state = _TestScanPayState()
+        ..settings = const AppSettings(baseCurrency: 'INR');
+      final now = DateTime(2026, 1, 1, 10);
+      final expense = Tx(
+        id: 'tx_expense',
+        title: 'Chai',
+        amount: -450,
+        categoryId: 'cat_food',
+        accountId: 'acc_inr',
+        note: '',
+        date: now,
+        createdAt: now,
+        updatedAt: now,
+        isPaid: true,
+        type: TxType.expense,
+        recurrence: Recurrence.none,
+        interval: 1,
+        goalContribution: false,
+      );
+      final income = expense.copyWith(id: 'tx_income', title: 'Salary', amount: 1200, type: TxType.income);
+
+      await tester.pumpWidget(
+        ChangeNotifierProvider<AppState>.value(
+          value: state,
+          child: MaterialApp(
+            theme: AppTheme.light,
+            home: Scaffold(
+              body: Column(
+                children: [
+                  TransactionTile(tx: expense),
+                  TransactionTile(tx: income),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final expenseText = tester.widget<Text>(find.text('-₹450.00'));
+      final incomeText = tester.widget<Text>(find.text('+₹1,200.00'));
+      expect(expenseText.style?.color, AppTheme.light.colorScheme.error);
+      expect(incomeText.style?.color, AppTheme.light.colorScheme.primary);
+      expect(expenseText.style?.color, isNot(incomeText.style?.color));
     });
   });
 }

@@ -583,7 +583,9 @@ class MoneyText extends StatelessWidget {
     String format(double value) {
       final v = absolute ? value.abs() : value;
       if (compact) return state.compactMoney(v, currency: currency);
-      if (signed) return state.signedMoney(v, currency: currency);
+      // A signed amount keeps the sign of the underlying transaction. The
+      // absolute flag only suppresses the minus sign on unsigned displays.
+      if (signed) return state.signedMoney(value, currency: currency);
       return state.money(v, currency: currency);
     }
 
@@ -843,10 +845,14 @@ class EmptyState extends StatelessWidget {
 // Sheets & dialogs
 // -----------------------------------------------------------------------------
 
+/// Opens the app's bottom sheet. Set [scrollable] to false when the sheet
+/// manages its own scrolling and pinned footer; the builder then receives the
+/// sheet's height constraints directly.
 Future<T?> showGlassSheet<T>(
   BuildContext context,
-  WidgetBuilder builder,
-) {
+  WidgetBuilder builder, {
+  bool scrollable = true,
+}) {
   Haptics.tap();
   return showModalBottomSheet<T>(
     context: context,
@@ -882,12 +888,17 @@ Future<T?> showGlassSheet<T>(
                 borderRadius: BorderRadius.circular(Radii.pill),
               ),
             ),
-            Flexible(
-              child: SingleChildScrollView(
-                padding: EdgeInsets.fromLTRB(24, 20, 24, 24 + MediaQuery.paddingOf(sheetContext).bottom),
+            if (scrollable)
+              Flexible(
+                child: SingleChildScrollView(
+                  padding: EdgeInsets.fromLTRB(24, 20, 24, 24 + MediaQuery.paddingOf(sheetContext).bottom),
+                  child: Builder(builder: builder),
+                ),
+              )
+            else
+              Flexible(
                 child: Builder(builder: builder),
               ),
-            ),
           ],
         ),
       );

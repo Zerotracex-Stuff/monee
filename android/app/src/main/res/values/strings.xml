@@ -8,6 +8,7 @@
 
     <string name="widget_balance_label">Monee balance</string>
     <string name="widget_scan_pay_label">Monee Scan &amp; pay</string>
+    <string name="widget_scan_pay_description">1 × 1 shortcut that opens the UPI QR scanner</string>
     <string name="widget_accounts_label">Monee accounts</string>
     <string name="widget_add_description">Add transaction</string>
     <string name="widget_scan_description">Scan &amp; pay</string>

@@ -47,8 +47,8 @@ class TransactionTile extends StatelessWidget {
     final amountColor = !tx.isPaid
         ? context.colors.onSurfaceVariant
         : isIncome
-            ? MoneeColors.mintDeep
-            : context.colors.onSurface;
+            ? context.colors.primary
+            : context.colors.error;
 
     Widget leading;
     if (selecting) {
@@ -237,7 +237,7 @@ class MiniTxRow extends StatelessWidget {
             signed: true,
             absolute: true,
             style: context.texts.labelLarge?.copyWith(
-              color: tx.amount >= 0 ? MoneeColors.mintDeep : context.colors.onSurface,
+              color: tx.amount >= 0 ? context.colors.primary : context.colors.error,
             ),
             alignment: Alignment.centerRight,
           ),

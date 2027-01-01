@@ -22,15 +22,7 @@ class MoneeScanPayWidgetProvider : AppWidgetProvider() {
         }
 
         private fun render(context: Context, manager: AppWidgetManager, widgetId: Int) {
-            val prefs = context.getSharedPreferences(MoneeWidgets.PREFS, Context.MODE_PRIVATE)
             val views = RemoteViews(context.packageName, R.layout.widget_scan_pay)
-            val enabled = prefs.getBoolean("scan_pay_enabled", true)
-            views.setTextViewText(
-                R.id.widget_scan_hint,
-                context.getString(
-                    if (enabled) R.string.widget_scan_pay_hint else R.string.widget_scan_pay_off
-                )
-            )
             val scan = MoneeWidgets.action(
                 context,
                 MoneeWidgets.REQUEST_SCAN,

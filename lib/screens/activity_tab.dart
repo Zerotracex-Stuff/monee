@@ -518,8 +518,8 @@ class _ActivityTabState extends State<ActivityTab> {
                               state.signedMoney(total),
                               style: context.texts.labelMedium?.copyWith(
                                 color: total > 0
-                                    ? MoneeColors.mintDeep
-                                    : (total < 0 ? context.colors.onSurfaceVariant : context.colors.onSurfaceVariant),
+                                    ? context.colors.primary
+                                    : (total < 0 ? context.colors.error : context.colors.onSurfaceVariant),
                               ),
                             ),
                         ],
