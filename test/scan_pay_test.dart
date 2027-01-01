@@ -32,6 +32,7 @@ class _TestScanPayState extends AppState {
     createdAt: DateTime(2026, 1, 1),
   );
 
+  double balance = 5000;
   Tx? saved;
   String? rememberedAccountId;
   String? rememberedCategoryId;
@@ -57,6 +58,9 @@ class _TestScanPayState extends AppState {
 
   @override
   Account? accountById(String? id) => id == _account.id ? _account : null;
+
+  @override
+  double accountBalance(String accountId) => accountId == _account.id ? balance : 0;
 
   @override
   Category? categoryById(String? id) => id == _category.id ? _category : null;
@@ -88,6 +92,14 @@ Future<void> _tapVisible(WidgetTester tester, Finder finder) async {
   await tester.ensureVisible(finder);
   await tester.pumpAndSettle();
   await tester.tap(finder);
+  await tester.pumpAndSettle();
+}
+
+Future<void> _swipeToPay(WidgetTester tester) async {
+  final finder = find.byKey(const Key('scan-pay-swipe'));
+  await tester.ensureVisible(finder);
+  await tester.pumpAndSettle();
+  await tester.drag(finder, const Offset(420, 0));
   await tester.pumpAndSettle();
 }
 
@@ -438,11 +450,19 @@ void main() {
       expect(find.text('Amount set by this QR'), findsOneWidget);
       expect(find.byKey(const Key('scan-pay-amount')), findsNothing);
       expect(find.text('HDFC Savings · INR'), findsOneWidget);
+      expect(find.byKey(const Key('scan-pay-account-strip')), findsOneWidget);
+      expect(find.byKey(const Key('scan-pay-account-acc_inr')), findsOneWidget);
+      expect(find.byKey(const Key('scan-pay-category-strip')), findsOneWidget);
+      expect(find.byKey(const Key('scan-pay-category-cat_food')), findsOneWidget);
       expect(find.byKey(const Key('scan-pay-receipt')), findsOneWidget);
       expect(find.text('Add receipt photo'), findsOneWidget);
+      expect(find.byKey(const Key('scan-pay-balance-preview')), findsOneWidget);
+      expect(find.byKey(const Key('scan-pay-remaining')), findsOneWidget);
+      expect(find.text(state.money(4550, currency: 'INR')), findsOneWidget);
+      expect(find.text('Swipe to pay ₹450.00'), findsOneWidget);
       expect(state.saved, isNull);
 
-      await _tapVisible(tester, find.byKey(const Key('scan-pay-pay-button')));
+      await _swipeToPay(tester);
 
       // No extra confirmation step: the expense is recorded as soon as the
       // UPI app opens.
@@ -531,8 +551,8 @@ void main() {
       );
       expect(amountEditable.focusNode.hasFocus, isTrue);
 
-      // Pay stays disabled until an amount is entered.
-      await _tapVisible(tester, find.byKey(const Key('scan-pay-pay-button')));
+      // Swiping does nothing until an amount is entered.
+      await _swipeToPay(tester);
       expect(launched, isEmpty);
       expect(state.saved, isNull);
       expect(find.text('Confirm payment'), findsOneWidget);
@@ -541,7 +561,8 @@ void main() {
       await tester.pumpAndSettle();
       await tester.enterText(find.byKey(const Key('scan-pay-amount')), '250.5');
       await tester.pump();
-      expect(find.text('Pay ₹250.50 with UPI app'), findsOneWidget);
+      expect(find.text('Swipe to pay ₹250.50'), findsOneWidget);
+      expect(find.text(state.money(4749.5, currency: 'INR')), findsOneWidget);
 
       final titleField = find.descendant(
         of: find.byKey(const Key('scan-pay-title')),
@@ -552,7 +573,7 @@ void main() {
       await tester.enterText(titleField, 'Evening chai');
       await tester.pump();
 
-      await _tapVisible(tester, find.byKey(const Key('scan-pay-pay-button')));
+      await _swipeToPay(tester);
 
       expect(find.text('Did you complete this payment?'), findsNothing);
       expect(find.text('Confirm payment'), findsNothing);
@@ -617,8 +638,56 @@ void main() {
       expect(find.text('Confirm payment'), findsOneWidget);
 
       // A failed launch leaves the sheet open and records nothing.
-      await _tapVisible(tester, find.byKey(const Key('scan-pay-pay-button')));
+      await _swipeToPay(tester);
       expect(launchAttempts, 1);
+      expect(state.saved, isNull);
+      expect(find.text('Confirm payment'), findsOneWidget);
+    });
+
+    testWidgets('shows the remaining balance and blocks swiping when funds are short', (tester) async {
+      final state = _TestScanPayState()..balance = 100;
+      final request = parseUpiQr('upi://pay?pa=chaiwala@okaxis&pn=Chai%20Wala&am=450&cu=INR')!;
+      var launchAttempts = 0;
+
+      await tester.pumpWidget(
+        ChangeNotifierProvider<AppState>.value(
+          value: state,
+          child: MaterialApp(
+            theme: AppTheme.light,
+            home: Scaffold(
+              body: Builder(
+                builder: (context) => TextButton(
+                  onPressed: () async {
+                    await showGlassSheet<Tx>(
+                      context,
+                      (_) => ScanPaySheet(
+                        request: request,
+                        payHandler: (_) async {
+                          launchAttempts++;
+                          return true;
+                        },
+                      ),
+                    );
+                  },
+                  child: const Text('open sheet'),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('open sheet'));
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const Key('scan-pay-account-strip')), findsOneWidget);
+      expect(find.byKey(const Key('scan-pay-category-strip')), findsOneWidget);
+      expect(find.text('Not enough money in HDFC Savings'), findsOneWidget);
+      expect(find.byKey(const Key('scan-pay-shortfall')), findsOneWidget);
+      expect(find.textContaining('Short by'), findsOneWidget);
+      expect(find.text('Not enough money to pay'), findsOneWidget);
+
+      await _swipeToPay(tester);
+      expect(launchAttempts, 0);
       expect(state.saved, isNull);
       expect(find.text('Confirm payment'), findsOneWidget);
     });
