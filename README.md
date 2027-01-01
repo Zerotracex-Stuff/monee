@@ -1,5 +1,7 @@
 # Monee
 
+[![Visit the Monee website](https://img.shields.io/badge/WEBSITE-zerotracex--stuff.github.io%2Fmonee-086B5A?style=for-the-badge&logo=googlechrome&logoColor=white)](https://zerotracex-stuff.github.io/monee/)
+
 Monee is an offline-first personal finance app built in Flutter — a ground-up remaster of the open-source Cashew budgeting app, set in a quiet ink-on-paper design language with extra tools.
 
 ## Features
