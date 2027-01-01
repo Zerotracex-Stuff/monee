@@ -29,7 +29,6 @@ const String kTransferCategory = 'cat_transfer';
 const String kSavingsCategory = 'cat_savings';
 const String kDebtCategory = 'cat_debt';
 const String kBalanceCategory = 'cat_balance';
-const String kPendingUpiKey = 'monee_pending_upi';
 
 /// Picks which available account Scan & pay should preselect.
 ///
@@ -86,7 +85,6 @@ class AppState extends ChangeNotifier {
   SharedPreferences? _prefs;
 
   AppSettings settings = const AppSettings();
-  PendingUpiPayment? pendingUpiPayment;
   bool initialized = false;
   bool unlocked = false;
 
@@ -169,16 +167,6 @@ class AppState extends ChangeNotifier {
     if (settings.rates.isEmpty) {
       settings = settings.copyWith(rates: Map<String, double>.from(kFallbackRates));
       await _persistSettings();
-    }
-    final pendingRaw = _prefs!.getString(kPendingUpiKey);
-    if (pendingRaw != null) {
-      try {
-        pendingUpiPayment = PendingUpiPayment.fromJson(jsonDecode(pendingRaw));
-        if (pendingUpiPayment == null) await _prefs!.remove(kPendingUpiKey);
-      } catch (_) {
-        pendingUpiPayment = null;
-        await _prefs!.remove(kPendingUpiKey);
-      }
     }
     Haptics.enabled = settings.haptics;
 
@@ -328,21 +316,6 @@ class AppState extends ChangeNotifier {
       scanPayUpiCategories: const {},
       scanPayUpiTitles: const {},
     ));
-  }
-
-  /// Saves a payment that was handed to a UPI app so the person can be asked
-  /// again after the app was closed before confirming.
-  Future<void> setPendingUpiPayment(PendingUpiPayment pending) async {
-    pendingUpiPayment = pending;
-    await _prefs?.setString(kPendingUpiKey, jsonEncode(pending.toJson()));
-    notifyListeners();
-  }
-
-  Future<void> clearPendingUpiPayment() async {
-    if (pendingUpiPayment == null) return;
-    pendingUpiPayment = null;
-    await _prefs?.remove(kPendingUpiKey);
-    notifyListeners();
   }
 
   // ---------------------------------------------------------------------------
@@ -1999,8 +1972,6 @@ class AppState extends ChangeNotifier {
 
   Future<void> _clearAllData({required bool keepSettings}) async {
     await _db.clearAll();
-    pendingUpiPayment = null;
-    await _prefs?.remove(kPendingUpiKey);
     _allAccounts = [];
     categories = [];
     _allTransactions = [];

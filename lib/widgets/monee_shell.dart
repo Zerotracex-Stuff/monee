@@ -5,16 +5,13 @@ import 'package:provider/provider.dart';
 
 import '../data/app_state.dart';
 import '../data/message_parser.dart';
-import '../data/models.dart';
 import '../data/quick_actions.dart';
 import '../data/reminder_service.dart';
-import '../data/upi.dart';
 import '../screens/activity_tab.dart';
 import '../screens/budgets_tab.dart';
 import '../screens/home_tab.dart';
 import '../screens/insights_tab.dart';
 import '../screens/more_tab.dart';
-import '../screens/scan_pay_flow.dart';
 import '../screens/transaction_editor.dart';
 import '../theme/ambient_background.dart';
 import '../theme/app_theme.dart';
@@ -36,7 +33,6 @@ class _MoneeShellState extends State<MoneeShell>
   late int _index = widget.initialIndex.clamp(0, _destinations.length - 1);
   DateTime? _pausedAt;
   QuickAction? _deferredAction;
-  bool _pendingAtStartup = false;
   late final Future<void> Function(QuickAction action) _quickHandler = _handleQuickAction;
 
   /// Unbounded controller eased to the selected tab index for the sliding pill.
@@ -79,38 +75,7 @@ class _MoneeShellState extends State<MoneeShell>
       MoreTab(onOpenTab: _select),
     ];
     QuickActions.instance.bind(_quickHandler);
-    _pendingAtStartup = context.read<AppState>().pendingUpiPayment != null;
     WidgetsBinding.instance.addPostFrameCallback((_) => _maybeAskReminderPermission());
-  }
-
-  /// Re-asks whether a payment went through when Monee was closed while a UPI
-  /// app was open. Runs once per app start; dismissing without answering keeps
-  /// the pending payment for the next launch.
-  Future<void> _promptPendingUpiFromStartup() async {
-    if (!mounted) return;
-    final app = context.read<AppState>();
-    final pending = app.pendingUpiPayment;
-    if (pending == null) return;
-    final request = parseUpiQr(pending.rawQr);
-    if (request == null) {
-      await app.clearPendingUpiPayment();
-      return;
-    }
-    final tx = await showGlassSheet<Tx>(
-      context,
-      (_) => ScanPaySheet(
-        request: request,
-        initialTitle: pending.title,
-        initialAmount: pending.amount,
-        initialAccountId: pending.accountId,
-        initialCategoryId: pending.categoryId,
-        pendingRecovery: true,
-      ),
-    );
-    if (tx != null && mounted) {
-      Haptics.success();
-      showMoneeSnack(context, 'Payment recorded');
-    }
   }
 
   /// Asks for the Android 13+ notification permission once, the first time the
@@ -242,20 +207,6 @@ class _MoneeShellState extends State<MoneeShell>
     final quickReady = context.select<AppState, bool>(
       (s) => s.settings.onboardingDone && s.unlocked,
     );
-    final pendingReady = _pendingAtStartup &&
-        context.select<AppState, bool>(
-          (s) =>
-              s.settings.onboardingDone &&
-              s.settings.scanPayEnabled &&
-              s.unlocked &&
-              s.pendingUpiPayment != null,
-        );
-    if (pendingReady) {
-      _pendingAtStartup = false;
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) _promptPendingUpiFromStartup();
-      });
-    }
     if (quickReady && _deferredAction != null) {
       final queued = _deferredAction!;
       _deferredAction = null;

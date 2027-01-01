@@ -1,5 +1,8 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 
 import '../data/app_state.dart';
@@ -13,8 +16,9 @@ import 'scan_pay_screen.dart';
 
 const String _askUpiApp = '__ask__';
 
-/// Opens the QR scanner, lets the person confirm the payment and hands off to
-/// a UPI app. Returns the recorded expense, or null if nothing was saved.
+/// Opens the QR scanner, lets the person review the payment and hands off to
+/// a UPI app, recording the expense automatically once the app opens. Returns
+/// the recorded expense, or null if nothing was saved.
 Future<Tx?> runScanPayFlow(BuildContext context) async {
   final state = context.read<AppState>();
   if (!state.settings.scanPayEnabled) return null;
@@ -40,41 +44,27 @@ Future<Tx?> runScanPayFlow(BuildContext context) async {
 /// Final review sheet for a scanned UPI QR.
 ///
 /// Shows the parsed payee, locks the amount when the QR sets it, pre-fills
-/// the configured account and category, then opens a UPI app. After the person
-/// returns to Monee it asks whether the payment went through before saving an
-/// expense into the ledger.
+/// the configured account and category, lets the person attach an optional
+/// receipt photo, then opens a UPI app. As soon as the app opens, the expense
+/// is recorded as paid so the person can edit it later in Activity if needed.
 class ScanPaySheet extends StatefulWidget {
   final UpiPaymentRequest request;
 
-  /// Test hook that replaces the native UPI launch and lifecycle wait. Return
-  /// true when the person comes back to the confirmation step.
+  /// Test hook that replaces the native UPI launch. Return true when a UPI
+  /// app opened.
   final Future<bool> Function(String uri)? payHandler;
-
-  /// Restores a pending payment after the app was closed: title, amount,
-  /// account and category are prefilled and the sheet opens on the
-  /// confirmation step.
-  final String? initialTitle;
-  final double? initialAmount;
-  final String? initialAccountId;
-  final String? initialCategoryId;
-  final bool pendingRecovery;
 
   const ScanPaySheet({
     super.key,
     required this.request,
     this.payHandler,
-    this.initialTitle,
-    this.initialAmount,
-    this.initialAccountId,
-    this.initialCategoryId,
-    this.pendingRecovery = false,
   });
 
   @override
   State<ScanPaySheet> createState() => _ScanPaySheetState();
 }
 
-class _ScanPaySheetState extends State<ScanPaySheet> with WidgetsBindingObserver {
+class _ScanPaySheetState extends State<ScanPaySheet> {
   late final TextEditingController _titleController;
   final TextEditingController _amountController = TextEditingController();
   final FocusNode _amountFocus = FocusNode();
@@ -82,29 +72,31 @@ class _ScanPaySheetState extends State<ScanPaySheet> with WidgetsBindingObserver
   bool _initialized = false;
   String? _accountId;
   String? _categoryId;
+  String? _photoPath;
   bool _paying = false;
-  bool _awaitingReturn = false;
-  bool _leftForUpi = false;
-  bool _confirming = false;
   bool _saving = false;
 
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addObserver(this);
-    _titleController = TextEditingController(
-      text: widget.initialTitle?.trim().isNotEmpty == true
-          ? widget.initialTitle!.trim()
-          : widget.request.suggestedTitle,
-    );
+    _titleController = TextEditingController(text: widget.request.suggestedTitle);
     if (widget.request.hasFixedAmount) {
       _amountController.text = widget.request.amount!.toStringAsFixed(2);
-    } else if (widget.initialAmount != null &&
-        widget.initialAmount!.isFinite &&
-        widget.initialAmount! > 0) {
-      _amountController.text = widget.initialAmount!.toStringAsFixed(2);
     }
-    _confirming = widget.pendingRecovery;
+    WidgetsBinding.instance.addPostFrameCallback((_) => _recoverLostPhoto());
+  }
+
+  /// Android can destroy the activity while the camera is open. Ask the picker
+  /// for the photo it captured so the receipt is not lost when we come back.
+  Future<void> _recoverLostPhoto() async {
+    try {
+      final response = await ImagePicker().retrieveLostData();
+      final file = response.file;
+      if (response.isEmpty || file == null || !mounted) return;
+      setState(() => _photoPath = file.path);
+    } catch (_) {
+      // No pending capture, or the picker is unavailable.
+    }
   }
 
   @override
@@ -114,28 +106,13 @@ class _ScanPaySheetState extends State<ScanPaySheet> with WidgetsBindingObserver
     _initialized = true;
     final state = context.read<AppState>();
     final request = widget.request;
-    final initialTitle = widget.initialTitle?.trim() ?? '';
-    if (initialTitle.isEmpty) {
-      final rememberedTitle = state.scanPayRememberedTitle(request.payeeAddress)?.trim() ?? '';
-      if (rememberedTitle.isNotEmpty) _titleController.text = rememberedTitle;
-    }
-    final initialAccount = state.accountById(widget.initialAccountId);
-    if (initialAccount != null &&
-        state.scanPayAccounts.any((a) => a.id == initialAccount.id)) {
-      _accountId = initialAccount.id;
-    } else {
-      _accountId = state.scanPayDefaultAccountId();
-    }
-    final initialCategory = state.categoryById(widget.initialCategoryId);
-    if (initialCategory != null &&
-        state.scanPayCategories.any((c) => c.id == initialCategory.id)) {
-      _categoryId = initialCategory.id;
-    } else {
-      _categoryId = state.scanPayDefaultCategoryId(payeeAddress: request.payeeAddress);
-    }
-    if (!request.hasFixedAmount && !_confirming) {
+    final rememberedTitle = state.scanPayRememberedTitle(request.payeeAddress)?.trim() ?? '';
+    if (rememberedTitle.isNotEmpty) _titleController.text = rememberedTitle;
+    _accountId = state.scanPayDefaultAccountId();
+    _categoryId = state.scanPayDefaultCategoryId(payeeAddress: request.payeeAddress);
+    if (!request.hasFixedAmount) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (!mounted || _confirming || _paying || _saving) return;
+        if (!mounted || _paying || _saving) return;
         _amountFocus.requestFocus();
       });
     }
@@ -143,29 +120,10 @@ class _ScanPaySheetState extends State<ScanPaySheet> with WidgetsBindingObserver
 
   @override
   void dispose() {
-    WidgetsBinding.instance.removeObserver(this);
     _titleController.dispose();
     _amountController.dispose();
     _amountFocus.dispose();
     super.dispose();
-  }
-
-  @override
-  void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (!_awaitingReturn) return;
-    if (state == AppLifecycleState.inactive ||
-        state == AppLifecycleState.hidden ||
-        state == AppLifecycleState.paused) {
-      _leftForUpi = true;
-    } else if (state == AppLifecycleState.resumed && _leftForUpi) {
-      _awaitingReturn = false;
-      _leftForUpi = false;
-      if (!mounted) return;
-      setState(() {
-        _paying = false;
-        _confirming = true;
-      });
-    }
   }
 
   double? get _amountValue {
@@ -219,85 +177,40 @@ class _ScanPaySheetState extends State<ScanPaySheet> with WidgetsBindingObserver
     }
 
     FocusScope.of(context).unfocus();
-
-    // Remember the attempt before leaving Monee so closing the app while in
-    // the UPI app still brings the person back to this confirmation later.
-    try {
-      await state.setPendingUpiPayment(PendingUpiPayment(
-        rawQr: widget.request.raw,
-        amount: amount,
-        title: _effectiveTitle(),
-        accountId: account.id,
-        categoryId: category.id,
-        createdAt: DateTime.now(),
-      ));
-    } catch (_) {
-      // Recording the expense still works even if prefs are unavailable.
-    }
-    if (!mounted) return;
+    setState(() => _paying = true);
 
     if (widget.payHandler != null) {
-      setState(() => _paying = true);
-      bool returned = false;
+      bool opened = false;
       try {
-        returned = await widget.payHandler!(uri);
+        opened = await widget.payHandler!(uri);
       } catch (_) {
-        returned = false;
+        opened = false;
       }
-      if (!returned) {
-        try {
-          await state.clearPendingUpiPayment();
-        } catch (_) {}
-        if (!mounted) return;
+      if (!mounted) return;
+      if (!opened) {
         setState(() => _paying = false);
+        Haptics.error();
         showMoneeSnack(context, 'Could not open a UPI app. Please try again.', error: true);
         return;
       }
+    } else {
+      final outcome = await UpiLauncher.openUpiPay(
+        uri,
+        packageName: state.settings.defaultUpiAppPackage,
+      );
       if (!mounted) return;
-      setState(() {
-        _paying = false;
-        _confirming = true;
-      });
-      return;
+      if (outcome != UpiLaunchOutcome.started) {
+        setState(() => _paying = false);
+        Haptics.error();
+        showMoneeSnack(context, upiLaunchErrorMessage(outcome), error: true);
+        return;
+      }
     }
 
-    setState(() {
-      _paying = true;
-      _awaitingReturn = true;
-      _leftForUpi = false;
-    });
-    final outcome = await UpiLauncher.openUpiPay(
-      uri,
-      packageName: state.settings.defaultUpiAppPackage,
-    );
-    if (outcome != UpiLaunchOutcome.started) {
-      try {
-        await state.clearPendingUpiPayment();
-      } catch (_) {}
-      if (!mounted) return;
-      setState(() {
-        _paying = false;
-        _awaitingReturn = false;
-        _leftForUpi = false;
-      });
-      Haptics.error();
-      showMoneeSnack(context, upiLaunchErrorMessage(outcome), error: true);
-      return;
-    }
-    if (!mounted) return;
-    // The payment sheet stays open underneath the UPI app. The lifecycle
-    // observer above moves to the confirmation step when the person returns.
-  }
-
-  Future<void> _decline() async {
-    if (_saving) return;
-    Haptics.tap();
-    final state = context.read<AppState>();
-    try {
-      await state.clearPendingUpiPayment();
-    } catch (_) {}
-    if (!mounted) return;
-    setState(() => _confirming = false);
+    // The UPI app opened: record the expense as paid straight away. If the
+    // payment did not go through, the entry can be edited or removed in
+    // Activity.
+    await _record();
   }
 
   Future<void> _record() async {
@@ -311,7 +224,7 @@ class _ScanPaySheetState extends State<ScanPaySheet> with WidgetsBindingObserver
     if (amount == null || account == null || category == null || !categoryValid) {
       Haptics.error();
       showMoneeSnack(context, 'Payment details are no longer valid', error: true);
-      setState(() => _confirming = false);
+      setState(() => _paying = false);
       return;
     }
 
@@ -332,8 +245,18 @@ class _ScanPaySheetState extends State<ScanPaySheet> with WidgetsBindingObserver
             widget.request.note.trim().toLowerCase() != title.toLowerCase())
           'Note: ${widget.request.note.trim()}',
       ];
+      final id = state.newId();
+      String? photo = _photoPath;
+      if (photo != null && photo.trim().isNotEmpty) {
+        try {
+          photo = await state.persistPhoto(photo, id);
+        } catch (_) {
+          photo = _photoPath;
+        }
+      }
+      if (photo != null && photo.isEmpty) photo = null;
       final tx = Tx(
-        id: state.newId(),
+        id: id,
         title: title,
         amount: -ledgerAmount,
         categoryId: category.id,
@@ -346,12 +269,10 @@ class _ScanPaySheetState extends State<ScanPaySheet> with WidgetsBindingObserver
         type: TxType.expense,
         recurrence: Recurrence.none,
         interval: 1,
+        photoPath: photo,
         goalContribution: false,
       );
       await state.saveTransaction(tx);
-      try {
-        await state.clearPendingUpiPayment();
-      } catch (_) {}
       try {
         await state.rememberScanPayChoice(account.id, category.id);
         await state.rememberScanPayPayee(
@@ -368,9 +289,62 @@ class _ScanPaySheetState extends State<ScanPaySheet> with WidgetsBindingObserver
       Navigator.of(context).pop(tx);
     } catch (_) {
       if (!mounted) return;
-      setState(() => _saving = false);
+      setState(() {
+        _saving = false;
+        _paying = false;
+      });
       Haptics.error();
       showMoneeSnack(context, 'Something went wrong while recording the payment', error: true);
+    }
+  }
+
+  Future<void> _pickImage() async {
+    if (_paying || _saving) return;
+    final source = await showGlassSheet<ImageSource>(context, (sheetContext) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const SheetHeader(
+            title: 'Receipt photo',
+            subtitle: 'Take a photo now or choose one from your gallery.',
+          ),
+          _PickerOption(
+            icon: Icons.photo_camera_rounded,
+            color: MoneeColors.mintDeep,
+            title: 'Take photo',
+            subtitle: 'Open the camera and snap the receipt',
+            selected: false,
+            onTap: () => Navigator.of(sheetContext).pop(ImageSource.camera),
+          ),
+          const SizedBox(height: 8),
+          _PickerOption(
+            icon: Icons.photo_library_rounded,
+            color: MoneeColors.indigo,
+            title: 'Choose from gallery',
+            subtitle: 'Pick a photo from your library',
+            selected: false,
+            onTap: () => Navigator.of(sheetContext).pop(ImageSource.gallery),
+          ),
+        ],
+      );
+    });
+    if (source == null || !mounted) return;
+    try {
+      final picked = await ImagePicker().pickImage(
+        source: source,
+        maxWidth: 1600,
+        imageQuality: 82,
+      );
+      if (picked == null || !mounted) return;
+      setState(() => _photoPath = picked.path);
+      Haptics.tap();
+    } catch (_) {
+      if (!mounted) return;
+      showMoneeSnack(
+        context,
+        source == ImageSource.camera ? 'Could not open the camera' : 'Could not open the photo picker',
+        error: true,
+      );
     }
   }
 
@@ -554,9 +528,7 @@ class _ScanPaySheetState extends State<ScanPaySheet> with WidgetsBindingObserver
     final state = context.watch<AppState>();
     return PopScope(
       canPop: !_saving,
-      child: _confirming
-          ? _buildConfirmation(context, state)
-          : _buildDetails(context, state),
+      child: _buildDetails(context, state),
     );
   }
 
@@ -804,6 +776,13 @@ class _ScanPaySheetState extends State<ScanPaySheet> with WidgetsBindingObserver
           selected: (state.settings.defaultUpiAppPackage ?? '').trim().isNotEmpty,
           onTap: _pickUpiApp,
         ),
+        const SizedBox(height: 10),
+        _ReceiptRow(
+          key: const Key('scan-pay-receipt'),
+          photoPath: _photoPath,
+          onPick: _pickImage,
+          onRemove: () => setState(() => _photoPath = null),
+        ),
         if (missingChoice)
           Padding(
             padding: const EdgeInsets.only(top: 10, left: 4, right: 4),
@@ -853,7 +832,7 @@ class _ScanPaySheetState extends State<ScanPaySheet> with WidgetsBindingObserver
         ),
         const SizedBox(height: 10),
         Text(
-          'You’ll finish the payment in your UPI app. Monee records it after you confirm.',
+          'You’ll finish in your UPI app. Monee records it as paid when the app opens — edit or remove it in Activity if the payment didn’t go through.',
           textAlign: TextAlign.center,
           style: context.texts.bodySmall?.copyWith(fontSize: 11.5, height: 1.4),
         ),
@@ -862,67 +841,115 @@ class _ScanPaySheetState extends State<ScanPaySheet> with WidgetsBindingObserver
     );
   }
 
-  Widget _buildConfirmation(BuildContext context, AppState state) {
-    final amount = _amountValue;
-    final account = state.accountById(_accountId);
-    final category = state.categoryById(_categoryId);
-    final payee = widget.request.displayPayeeName;
-    final converted = amount != null && account != null && account.currency != 'INR'
-        ? state.money(state.convert(amount, 'INR', account.currency), currency: account.currency)
-        : null;
+}
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        const SheetHeader(
-          title: 'Did you complete this payment?',
-          subtitle: 'Monee only records it once you confirm. If the payment did not go through, nothing is saved.',
-        ),
-        Container(
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            color: context.mutedSurface,
-            borderRadius: BorderRadius.circular(22),
-            border: Border.all(color: context.hairline),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              _payeeHeader(context, compact: true),
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 12),
-                child: Divider(height: 1, color: context.hairline),
+class _ReceiptRow extends StatelessWidget {
+  final String? photoPath;
+  final VoidCallback onPick;
+  final VoidCallback onRemove;
+
+  const _ReceiptRow({
+    super.key,
+    required this.photoPath,
+    required this.onPick,
+    required this.onRemove,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final hasPhoto = photoPath != null;
+    return Material(
+      color: context.softSurface,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+        side: BorderSide(color: context.hairline),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 4),
+        child: Row(
+          children: [
+            Expanded(
+              child: Material(
+                color: Colors.transparent,
+                child: InkWell(
+                  onTap: () {
+                    Haptics.tap();
+                    onPick();
+                  },
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 11),
+                    child: Row(
+                      children: [
+                        Container(
+                          width: 40,
+                          height: 40,
+                          decoration: BoxDecoration(
+                            color: MoneeColors.indigo.withValues(alpha: 0.14),
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          clipBehavior: Clip.antiAlias,
+                          child: hasPhoto
+                              ? Image.file(
+                                  File(photoPath!),
+                                  width: 40,
+                                  height: 40,
+                                  fit: BoxFit.cover,
+                                  errorBuilder: (_, __, ___) => const Icon(
+                                    Icons.broken_image_rounded,
+                                    size: 20,
+                                    color: MoneeColors.indigo,
+                                  ),
+                                )
+                              : const Icon(Icons.receipt_long_rounded, size: 20, color: MoneeColors.indigo),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'Receipt',
+                                style: context.texts.bodySmall?.copyWith(fontSize: 11.5),
+                              ),
+                              const SizedBox(height: 1),
+                              Text(
+                                hasPhoto ? 'Receipt photo attached' : 'Add receipt photo',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: context.texts.titleSmall?.copyWith(
+                                  color: hasPhoto ? context.colors.onSurface : context.colors.onSurfaceVariant,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                        Icon(
+                          hasPhoto ? Icons.swap_horiz_rounded : Icons.chevron_right_rounded,
+                          size: 20,
+                          color: context.colors.onSurfaceVariant.withValues(alpha: 0.8),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
               ),
-              _SummaryRow(label: 'Amount', value: amount == null ? '—' : formatInr(amount), strong: true),
-              _SummaryRow(label: 'Title', value: _effectiveTitle()),
-              _SummaryRow(label: 'Account', value: account == null ? '—' : '${account.name} · ${account.currency}'),
-              _SummaryRow(label: 'Category', value: category?.name ?? '—'),
-              if (converted != null) _SummaryRow(label: 'Recorded as', value: converted),
-            ],
-          ),
+            ),
+            if (hasPhoto)
+              IconButton(
+                key: const Key('scan-pay-receipt-remove'),
+                tooltip: 'Remove photo',
+                onPressed: () {
+                  Haptics.tap();
+                  onRemove();
+                },
+                icon: Icon(Icons.close_rounded, size: 18, color: context.colors.onSurfaceVariant),
+              ),
+          ],
         ),
-        const SizedBox(height: 20),
-        GradientButton(
-          key: const Key('scan-pay-confirm'),
-          label: 'I paid — record expense',
-          icon: Icons.check_rounded,
-          loading: _saving,
-          onPressed: _saving ? null : _record,
-        ),
-        const SizedBox(height: 10),
-        SoftButton(
-          key: const Key('scan-pay-decline'),
-          label: 'Not paid',
-          onPressed: _saving ? null : _decline,
-        ),
-        const SizedBox(height: 10),
-        Text(
-          'Nothing is saved until you confirm.',
-          textAlign: TextAlign.center,
-          style: context.texts.bodySmall?.copyWith(fontSize: 11.5),
-        ),
-        const SizedBox(height: 6),
-      ],
+      ),
     );
   }
 }
@@ -1083,40 +1110,6 @@ class _PickerOption extends StatelessWidget {
             ],
           ),
         ),
-      ),
-    );
-  }
-}
-
-class _SummaryRow extends StatelessWidget {
-  final String label;
-  final String value;
-  final bool strong;
-
-  const _SummaryRow({required this.label, required this.value, this.strong = false});
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 5),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(label, style: context.texts.bodySmall),
-          const SizedBox(width: 16),
-          Expanded(
-            child: Text(
-              value,
-              textAlign: TextAlign.right,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: context.texts.bodyMedium?.copyWith(
-                fontWeight: FontWeight.w600,
-                fontFamily: strong ? 'Sora' : null,
-              ),
-            ),
-          ),
-        ],
       ),
     );
   }

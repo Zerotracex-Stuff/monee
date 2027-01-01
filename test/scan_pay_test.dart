@@ -352,7 +352,7 @@ void main() {
       );
     });
 
-    test('per-payee memory, pending payments and installed UPI apps round trip safely', () {
+    test('per-payee memory and installed UPI apps round trip safely', () {
       const settings = AppSettings(
         defaultUpiAppPackage: 'com.phonepe.app',
         defaultUpiAppLabel: 'PhonePe',
@@ -378,25 +378,6 @@ void main() {
       expect(clearedMaps.scanPayUpiCategories, isEmpty);
       expect(clearedMaps.scanPayUpiTitles, isEmpty);
 
-      final pending = PendingUpiPayment(
-        rawQr: 'upi://pay?pa=chaiwala@okaxis&pn=Chai%20Wala',
-        amount: 120.5,
-        title: 'Office chai',
-        accountId: 'acc_inr',
-        categoryId: 'cat_food',
-        createdAt: DateTime(2026, 2, 3, 4, 5, 6),
-      );
-      final pendingRoundTrip = PendingUpiPayment.fromJson(pending.toJson());
-      expect(pendingRoundTrip, isNotNull);
-      expect(pendingRoundTrip!.rawQr, pending.rawQr);
-      expect(pendingRoundTrip.amount, 120.5);
-      expect(pendingRoundTrip.title, 'Office chai');
-      expect(pendingRoundTrip.accountId, 'acc_inr');
-      expect(pendingRoundTrip.categoryId, 'cat_food');
-      expect(pendingRoundTrip.createdAt, pending.createdAt);
-      expect(PendingUpiPayment.fromJson(const {}), isNull);
-      expect(PendingUpiPayment.fromJson({'rawQr': 'upi://pay?pa=a@b', 'amount': 0, 'title': 'x', 'accountId': 'a', 'categoryId': 'c', 'createdAt': '2026-02-03T04:05:06'}), isNull);
-
       final apps = parseUpiAppList([
         {'package': 'com.phonepe.app', 'label': 'PhonePe'},
         {'package': 'com.phonepe.app', 'label': 'Duplicate'},
@@ -414,7 +395,7 @@ void main() {
   });
 
   group('payment sheet', () {
-    testWidgets('fixed-amount QR locks the amount and records only after confirmation', (tester) async {
+    testWidgets('fixed-amount QR locks the amount and records it automatically after opening a UPI app', (tester) async {
       final state = _TestScanPayState();
       final request = parseUpiQr(
         'upi://pay?pa=chaiwala@okaxis&pn=Chai%20Wala&am=450.00&cu=INR&tr=TR123&mc=5814&mode=05&purpose=Food',
@@ -457,17 +438,19 @@ void main() {
       expect(find.text('Amount set by this QR'), findsOneWidget);
       expect(find.byKey(const Key('scan-pay-amount')), findsNothing);
       expect(find.text('HDFC Savings · INR'), findsOneWidget);
+      expect(find.byKey(const Key('scan-pay-receipt')), findsOneWidget);
+      expect(find.text('Add receipt photo'), findsOneWidget);
+      expect(state.saved, isNull);
 
       await _tapVisible(tester, find.byKey(const Key('scan-pay-pay-button')));
 
-      expect(find.text('Did you complete this payment?'), findsOneWidget);
-      expect(find.text('I paid — record expense'), findsOneWidget);
-      expect(state.saved, isNull);
-      expect(state.pendingUpiPayment, isNotNull);
-      expect(state.pendingUpiPayment!.amount, 450);
-      expect(state.pendingUpiPayment!.title, 'Chai Wala');
-      expect(state.pendingUpiPayment!.accountId, 'acc_inr');
-      expect(state.pendingUpiPayment!.categoryId, 'cat_food');
+      // No extra confirmation step: the expense is recorded as soon as the
+      // UPI app opens.
+      expect(find.text('Did you complete this payment?'), findsNothing);
+      expect(find.text('I paid — record expense'), findsNothing);
+      expect(find.text('Confirm payment'), findsNothing);
+      expect(state.saved, isNotNull);
+      expect(result, same(state.saved));
       expect(launched, hasLength(1));
       final uri = Uri.parse(launched.single);
       expect(uri.queryParameters['pa'], 'chaiwala@okaxis');
@@ -478,24 +461,12 @@ void main() {
       expect(uri.queryParameters['purpose'], 'Food');
       expect(uri.queryParameters['tn'], 'Chai Wala');
 
-      await _tapVisible(tester, find.byKey(const Key('scan-pay-decline')));
-      expect(find.text('Confirm payment'), findsOneWidget);
-      expect(find.text('Amount set by this QR'), findsOneWidget);
-      expect(state.saved, isNull);
-      expect(state.pendingUpiPayment, isNull);
-      expect(result, isNull);
-
-      await _tapVisible(tester, find.byKey(const Key('scan-pay-pay-button')));
-      expect(state.pendingUpiPayment, isNotNull);
-      await _tapVisible(tester, find.byKey(const Key('scan-pay-confirm')));
-
-      expect(state.saved, isNotNull);
-      expect(state.pendingUpiPayment, isNull);
       final tx = state.saved!;
       expect(tx.title, 'Chai Wala');
       expect(tx.amount, -450.0);
       expect(tx.accountId, 'acc_inr');
       expect(tx.categoryId, 'cat_food');
+      expect(tx.photoPath, isNull);
       expect(tx.isPaid, isTrue);
       expect(tx.type, TxType.expense);
       expect(tx.recurrence, Recurrence.none);
@@ -506,8 +477,6 @@ void main() {
       expect(state.rememberedPayeeAddress, 'chaiwala@okaxis');
       expect(state.rememberedPayeeCategoryId, 'cat_food');
       expect(state.rememberedPayeeTitle, 'Chai Wala');
-      expect(result, same(tx));
-      expect(find.text('Confirm payment'), findsNothing);
     });
 
     testWidgets('open-amount QR needs a typed amount and sends the edited title as note', (tester) async {
@@ -565,6 +534,7 @@ void main() {
       // Pay stays disabled until an amount is entered.
       await _tapVisible(tester, find.byKey(const Key('scan-pay-pay-button')));
       expect(launched, isEmpty);
+      expect(state.saved, isNull);
       expect(find.text('Confirm payment'), findsOneWidget);
 
       await tester.ensureVisible(find.byKey(const Key('scan-pay-amount')));
@@ -584,41 +554,28 @@ void main() {
 
       await _tapVisible(tester, find.byKey(const Key('scan-pay-pay-button')));
 
-      expect(find.text('Did you complete this payment?'), findsOneWidget);
+      expect(find.text('Did you complete this payment?'), findsNothing);
+      expect(find.text('Confirm payment'), findsNothing);
       expect(launched, hasLength(1));
-      expect(state.pendingUpiPayment, isNotNull);
-      expect(state.pendingUpiPayment!.amount, 250.5);
-      expect(state.pendingUpiPayment!.title, 'Evening chai');
+      expect(result, isNotNull);
+      expect(state.saved, same(result));
+      expect(state.saved!.title, 'Evening chai');
+      expect(state.saved!.amount, -250.5);
+      expect(state.saved!.note, contains('Ref REF9'));
       final uri = Uri.parse(launched.single);
       expect(uri.queryParameters['am'], '250.50');
       expect(uri.queryParameters['tn'], 'Evening chai');
       expect(uri.queryParameters['cu'], 'INR');
       expect(uri.queryParameters['tr'], 'REF9');
-
-      await _tapVisible(tester, find.byKey(const Key('scan-pay-confirm')));
-      expect(result, isNotNull);
-      expect(state.pendingUpiPayment, isNull);
-      expect(state.saved!.title, 'Evening chai');
-      expect(state.saved!.amount, -250.5);
-      expect(state.saved!.note, contains('Ref REF9'));
       expect(state.rememberedPayeeAddress, 'cafe@ybl');
       expect(state.rememberedPayeeCategoryId, 'cat_food');
       expect(state.rememberedPayeeTitle, 'Evening chai');
     });
 
-    testWidgets('pending payment reopens on confirmation and can be declined or recorded', (tester) async {
+    testWidgets('receipt photo row opens the camera or gallery picker and nothing is saved if no UPI app opens', (tester) async {
       final state = _TestScanPayState();
-      final request = parseUpiQr('upi://pay?pa=cafe@ybl&pn=Cafe&cu=INR&tr=REF9')!;
-      final pending = PendingUpiPayment(
-        rawQr: request.raw,
-        amount: 320,
-        title: 'Evening snacks',
-        accountId: 'acc_inr',
-        categoryId: 'cat_food',
-        createdAt: DateTime(2026, 2, 3),
-      );
-      await state.setPendingUpiPayment(pending);
-      Tx? result;
+      final request = parseUpiQr('upi://pay?pa=cafe@ybl&pn=Cafe&am=80&cu=INR')!;
+      var launchAttempts = 0;
 
       await tester.pumpWidget(
         ChangeNotifierProvider<AppState>.value(
@@ -629,52 +586,41 @@ void main() {
               body: Builder(
                 builder: (context) => TextButton(
                   onPressed: () async {
-                    result = await showGlassSheet<Tx>(
+                    await showGlassSheet<Tx>(
                       context,
                       (_) => ScanPaySheet(
                         request: request,
-                        initialTitle: pending.title,
-                        initialAmount: pending.amount,
-                        initialAccountId: pending.accountId,
-                        initialCategoryId: pending.categoryId,
-                        pendingRecovery: true,
-                        payHandler: (_) async => true,
+                        payHandler: (_) async {
+                          launchAttempts++;
+                          return false;
+                        },
                       ),
                     );
                   },
-                  child: const Text('recover pending'),
+                  child: const Text('open sheet'),
                 ),
               ),
             ),
           ),
         ),
       );
-      await tester.tap(find.text('recover pending'));
+      await tester.tap(find.text('open sheet'));
       await tester.pumpAndSettle();
 
-      expect(find.text('Did you complete this payment?'), findsOneWidget);
-      expect(find.text('₹320.00'), findsOneWidget);
-      expect(find.text('Evening snacks'), findsOneWidget);
-      expect(find.byKey(const Key('scan-pay-amount')), findsNothing);
-
-      // Not paid clears the pending prompt and returns to editable details.
-      await _tapVisible(tester, find.byKey(const Key('scan-pay-decline')));
+      await _tapVisible(tester, find.byKey(const Key('scan-pay-receipt')));
+      expect(find.text('Receipt photo'), findsOneWidget);
+      expect(find.text('Take photo'), findsOneWidget);
+      expect(find.text('Choose from gallery'), findsOneWidget);
+      // Close the photo sheet without picking a file.
+      Navigator.of(tester.element(find.text('Take photo'))).pop();
+      await tester.pumpAndSettle();
       expect(find.text('Confirm payment'), findsOneWidget);
-      expect(state.pendingUpiPayment, isNull);
-      expect(find.byKey(const Key('scan-pay-amount')), findsOneWidget);
 
-      // Paying again records the pending attempt and then saves it on confirmation.
-      final pendingBeforePay = state.pendingUpiPayment;
-      expect(pendingBeforePay, isNull);
+      // A failed launch leaves the sheet open and records nothing.
       await _tapVisible(tester, find.byKey(const Key('scan-pay-pay-button')));
-      expect(state.pendingUpiPayment, isNotNull);
-      expect(state.pendingUpiPayment!.amount, 320);
-      await _tapVisible(tester, find.byKey(const Key('scan-pay-confirm')));
-      expect(result, isNotNull);
-      expect(state.pendingUpiPayment, isNull);
-      expect(state.saved!.title, 'Evening snacks');
-      expect(state.saved!.amount, -320);
-      expect(state.saved!.categoryId, 'cat_food');
+      expect(launchAttempts, 1);
+      expect(state.saved, isNull);
+      expect(find.text('Confirm payment'), findsOneWidget);
     });
   });
 }
