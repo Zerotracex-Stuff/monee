@@ -5,7 +5,7 @@ Monee is an offline-first personal finance app built in Flutter — a ground-up 
 ## Features
 
 - **Accounts** — cash, bank, cards, wallets and more in any of 58 currencies, with archiving and **balance corrections**: open an account's menu → *Update current balance*, enter what is actually left, and Monee posts one paid *Balance correction* entry for the difference while keeping every past transaction. Corrections are excluded from budgets and spending insights.
-- **Transactions** — expenses, income, transfers, refunds, subscriptions, upcoming items and recurring schedules; split-category support, receipts and notes, plus an **Exclude from budgets** switch for entries that should stay out of budget spending and safe to spend.
+- **Transactions** — expenses, income, transfers, refunds, subscriptions, upcoming items and recurring schedules; split-category support, receipts (take a photo with the camera or pick one from the gallery) and notes, plus an **Exclude from budgets** switch for entries that should stay out of budget spending and safe to spend.
 - **Budgets** — weekly to yearly periods, category limits, rollover, pinning and per-period progress.
 - **Goals** — savings, lending and borrowing goals backed by real ledger contributions.
 - **Insights** — a Home widget with income, spending, net, the monthly trend and top categories, plus the Insights tab with spending donuts, cash-flow bars, category trends, heatmaps and month-over-month comparisons.

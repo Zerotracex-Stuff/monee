@@ -164,6 +164,7 @@ jobs:
             echo "Offline-first personal finance app built with Flutter."
             echo
             echo "### What's new"
+            echo "- **Camera receipts:** when adding or editing a transaction, the Add receipt photo row now lets you take a photo with the camera or choose one from the gallery, and a capture in progress is restored if Android closes the app while the camera is open."
             echo "- **Insights widget on Home:** see income, spending and net for the month, a plain-language month-over-month spending trend, and your top categories without leaving Home. Tap the card or See all to open the full Insights tab."
             echo "- **Simpler Safe to spend card:** Home now shows today's daily allowance on its own, without the 30-day forecast preview. Tap the card to open the Cash flow sheet with the full 30/60-day projection."
             echo "- **New wallet icon everywhere:** Monee has a fresh flat wallet mark on warm paper with a mint card and clasp. It updates the Android adaptive and legacy launcher icons (including themed monochrome icons), the notification icon, the home-screen widget, the launch splash and the in-app Monee mark on onboarding, lock, Settings and More."

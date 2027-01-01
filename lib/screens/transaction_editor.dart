@@ -125,6 +125,25 @@ class _TransactionEditorScreenState extends State<TransactionEditorScreen> {
   }
 
   @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _recoverLostPhoto());
+  }
+
+  /// Android can destroy the activity while the camera is open. Ask the picker
+  /// for the photo it captured so the receipt is not lost when we come back.
+  Future<void> _recoverLostPhoto() async {
+    try {
+      final response = await ImagePicker().retrieveLostData();
+      final file = response.file;
+      if (response.isEmpty || file == null || !mounted) return;
+      setState(() => _photoPath = file.path);
+    } catch (_) {
+      // No pending capture, or the picker is unavailable.
+    }
+  }
+
+  @override
   void dispose() {
     _titleController.dispose();
     _amountController.dispose();
@@ -279,10 +298,44 @@ class _TransactionEditorScreenState extends State<TransactionEditorScreen> {
   }
 
   Future<void> _pickImage() async {
+    final source = await showGlassSheet<ImageSource>(context, (sheetContext) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const SheetHeader(
+            title: 'Receipt photo',
+            subtitle: 'Take a photo now or choose one from your gallery.',
+          ),
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: _SheetOption(
+              icon: Icons.photo_camera_rounded,
+              color: MoneeColors.mintDeep,
+              title: 'Take photo',
+              subtitle: 'Open the camera and snap the receipt',
+              selected: false,
+              onTap: () => Navigator.of(sheetContext).pop(ImageSource.camera),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: _SheetOption(
+              icon: Icons.photo_library_rounded,
+              color: MoneeColors.indigo,
+              title: 'Choose from gallery',
+              subtitle: 'Pick a photo from your library',
+              selected: false,
+              onTap: () => Navigator.of(sheetContext).pop(ImageSource.gallery),
+            ),
+          ),
+        ],
+      );
+    });
+    if (source == null || !mounted) return;
     try {
       final picker = ImagePicker();
       final picked = await picker.pickImage(
-        source: ImageSource.gallery,
+        source: source,
         maxWidth: 1600,
         imageQuality: 82,
       );
@@ -290,7 +343,13 @@ class _TransactionEditorScreenState extends State<TransactionEditorScreen> {
       setState(() => _photoPath = picked.path);
       Haptics.tap();
     } catch (_) {
-      if (mounted) showMoneeSnack(context, 'Could not open the photo picker', error: true);
+      if (mounted) {
+        showMoneeSnack(
+          context,
+          source == ImageSource.camera ? 'Could not open the camera' : 'Could not open the photo picker',
+          error: true,
+        );
+      }
     }
   }
 
