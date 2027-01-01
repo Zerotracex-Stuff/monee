@@ -157,7 +157,7 @@ Future<void> _frames(WidgetTester tester, [int count = 10, int ms = 60]) async {
 Future<void> _shot(WidgetTester tester, String name) async {
   // Let file-backed images (receipt photos) finish decoding before capture.
   await tester.pump(const Duration(milliseconds: 80));
-  await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 160)));
+  await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 260)));
   await tester.pump(const Duration(milliseconds: 80));
   final boundary = _shotKey.currentContext!.findRenderObject()! as RenderRepaintBoundary;
   await tester.runAsync(() async {
@@ -316,6 +316,15 @@ void main() {
     homeCtx = null;
     await tester.pumpWidget(_shell(_state, (c) => homeCtx = c));
     await _frames(tester, 12);
+    // Decode the file-backed receipt photo inside the real async zone so the
+    // destination hero has pixels ready before the route opens.
+    final receiptFile = File(receipt.photoPath!);
+    // ignore: avoid_print
+    print('receipt photo exists: ${receiptFile.existsSync()} (${receiptFile.path})');
+    await tester.runAsync(() async {
+      await precacheImage(FileImage(receiptFile), homeCtx!);
+    });
+    await _frames(tester, 4);
     Navigator.of(homeCtx!).push(
       RecedePageRoute<void>(
         stack: true,

@@ -673,6 +673,7 @@ class _BalancePreview extends StatelessWidget {
                       child: Text(
                         'Total balance',
                         style: TextStyle(
+                          fontFamily: 'Manrope',
                           color: Color(0xB3F5F3EE),
                           fontSize: 13,
                           fontWeight: FontWeight.w500,
@@ -704,11 +705,24 @@ class _BalancePreview extends StatelessWidget {
                         'Spending 8% lower than last month',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: TextStyle(color: Color(0xFF7EE6CC), fontSize: 12, fontWeight: FontWeight.w500),
+                        style: TextStyle(
+                          fontFamily: 'Manrope',
+                          color: Color(0xFF7EE6CC),
+                          fontSize: 12,
+                          fontWeight: FontWeight.w500,
+                        ),
                       ),
                     ),
                     const SizedBox(width: 8),
-                    Text('USD', style: TextStyle(color: Colors.white.withValues(alpha: 0.5), fontSize: 12, fontWeight: FontWeight.w500)),
+                    Text(
+                      'USD',
+                      style: TextStyle(
+                        fontFamily: 'Manrope',
+                        color: Colors.white.withValues(alpha: 0.5),
+                        fontSize: 12,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
                   ],
                 ),
                 const SizedBox(height: 14),
