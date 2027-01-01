@@ -121,7 +121,7 @@ void main() {
 
     test('masks short UPI handles safely', () {
       expect(maskUpiId('a@ybl'), 'a•••@ybl');
-      expect(maskUpiId('ab@ybl'), 'ab•••@ybl');
+      expect(maskUpiId('ab@ybl'), 'a•••@ybl');
       expect(maskUpiId('abc@ybl'), 'ab•••@ybl');
       expect(maskUpiId('not-a-vpa'), '••••');
     });
