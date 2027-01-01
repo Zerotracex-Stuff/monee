@@ -128,7 +128,7 @@
     }
     var meta = document.querySelector('[data-release-meta]');
     if (meta) {
-      var parts = ['Android APK on GitHub Releases'];
+      var parts = ['Android · GitHub Releases'];
       if (data.published_at) {
         var d = new Date(data.published_at);
         if (!isNaN(d.getTime())) {
