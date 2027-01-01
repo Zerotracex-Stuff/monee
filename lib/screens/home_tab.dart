@@ -571,7 +571,7 @@ class HomeTab extends StatelessWidget {
             )
           else
             SizedBox(
-              height: 142,
+              height: 154,
               child: ListView.separated(
                 scrollDirection: Axis.horizontal,
                 clipBehavior: Clip.none,
@@ -592,16 +592,17 @@ class HomeTab extends StatelessWidget {
                         Navigator.of(context).push(RecedePageRoute<void>(builder: (_) => const GoalsScreen()));
                       },
                       child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
                         children: [
                           MoneeRingProgress(
                             progress: progress,
-                            size: 68,
+                            size: 64,
                             strokeWidth: 6,
                             color: color,
                             trackColor: color.withValues(alpha: 0.14),
                             child: Icon(iconFor(goal.icon), size: 20, color: color),
                           ),
-                          const SizedBox(height: 10),
+                          const SizedBox(height: 8),
                           Text(
                             goal.name,
                             maxLines: 1,
