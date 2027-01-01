@@ -684,47 +684,49 @@ class _ScanPaySheetState extends State<ScanPaySheet> {
                   ),
                 ),
                 const SizedBox(height: 10),
-                TextField(
+                SizedBox(
                   key: const Key('scan-pay-title'),
-                  controller: _titleController,
-                  maxLength: 80,
-                  textCapitalization: TextCapitalization.sentences,
-                  onChanged: (_) => setState(() {}),
-                  style: context.texts.bodyMedium?.copyWith(
-                    color: context.colors.onSurface,
-                    fontSize: 13.5,
-                    fontWeight: FontWeight.w600,
-                    height: 1.2,
-                  ),
-                  decoration: InputDecoration(
-                    hintText: 'What is this payment for?',
-                    hintStyle: context.texts.bodyMedium?.copyWith(
-                      color: context.colors.onSurfaceVariant.withValues(alpha: 0.75),
-                      fontSize: 13,
-                      fontWeight: FontWeight.w500,
+                  child: TextField(
+                    controller: _titleController,
+                    maxLength: 80,
+                    textCapitalization: TextCapitalization.sentences,
+                    onChanged: (_) => setState(() {}),
+                    style: context.texts.bodyMedium?.copyWith(
+                      color: context.colors.onSurface,
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w600,
+                      height: 1.2,
                     ),
-                    prefixIcon: Icon(
-                      Icons.edit_note_rounded,
-                      size: 19,
-                      color: context.colors.onSurfaceVariant,
-                    ),
-                    prefixIconConstraints: const BoxConstraints(minWidth: 40, minHeight: 40),
-                    counterText: '',
-                    filled: true,
-                    fillColor: context.softSurface,
-                    isDense: true,
-                    contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(14),
-                      borderSide: BorderSide(color: context.hairline),
-                    ),
-                    enabledBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(14),
-                      borderSide: BorderSide(color: context.hairline),
-                    ),
-                    focusedBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(14),
-                      borderSide: BorderSide(color: context.colors.primary, width: 1.4),
+                    decoration: InputDecoration(
+                      hintText: 'What is this payment for?',
+                      hintStyle: context.texts.bodyMedium?.copyWith(
+                        color: context.colors.onSurfaceVariant.withValues(alpha: 0.75),
+                        fontSize: 13,
+                        fontWeight: FontWeight.w500,
+                      ),
+                      prefixIcon: Icon(
+                        Icons.edit_note_rounded,
+                        size: 19,
+                        color: context.colors.onSurfaceVariant,
+                      ),
+                      prefixIconConstraints: const BoxConstraints(minWidth: 40, minHeight: 40),
+                      counterText: '',
+                      filled: true,
+                      fillColor: context.softSurface,
+                      isDense: true,
+                      contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(14),
+                        borderSide: BorderSide(color: context.hairline),
+                      ),
+                      enabledBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(14),
+                        borderSide: BorderSide(color: context.hairline),
+                      ),
+                      focusedBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(14),
+                        borderSide: BorderSide(color: context.colors.primary, width: 1.4),
+                      ),
                     ),
                   ),
                 ),
