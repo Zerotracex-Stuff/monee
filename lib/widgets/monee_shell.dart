@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 
 import '../data/app_state.dart';
 import '../data/message_parser.dart';
+import '../data/models.dart';
 import '../data/quick_actions.dart';
 import '../data/reminder_service.dart';
 import '../data/upi.dart';
