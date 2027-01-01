@@ -192,6 +192,7 @@ class MainActivity : FlutterActivity() {
     }
 
     /** Opens Android's UPI app chooser for a validated `upi://pay` link. */
+    @Suppress("DEPRECATION")
     private fun openUpiPay(rawUri: String?, result: MethodChannel.Result) {
         if (rawUri.isNullOrBlank()) {
             result.success("invalid")
@@ -212,11 +213,26 @@ class MainActivity : FlutterActivity() {
         }
         val intent = Intent(Intent.ACTION_VIEW, uri)
         try {
-            if (intent.resolveActivity(packageManager) == null) {
-                result.success("no_app")
+            val probe = Intent(Intent.ACTION_VIEW, uri)
+            val handlers = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                packageManager.queryIntentActivities(
+                    probe,
+                    PackageManager.ResolveInfoFlags.of(PackageManager.MATCH_DEFAULT_ONLY.toLong())
+                )
+            } else {
+                packageManager.queryIntentActivities(probe, PackageManager.MATCH_DEFAULT_ONLY)
+            }
+            if (handlers.isNotEmpty()) {
+                startActivity(Intent.createChooser(intent, "Pay with UPI app"))
+                result.success("started")
                 return
             }
-            startActivity(Intent.createChooser(intent, "Pay with UPI app"))
+            // Package visibility can hide installed UPI apps from this process on
+            // Android 11+, so an empty query is not proof that nothing handles UPI.
+            // Starting the implicit intent directly is resolved by the system: it
+            // opens the only matching app or the system resolver, and throws
+            // ActivityNotFoundException only when no app can handle it at all.
+            startActivity(Intent(Intent.ACTION_VIEW, uri))
             result.success("started")
         } catch (e: ActivityNotFoundException) {
             result.success("no_app")
