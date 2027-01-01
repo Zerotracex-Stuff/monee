@@ -2,9 +2,6 @@
 (function () {
   'use strict';
 
-  var root = document.documentElement;
-  root.classList.add('js');
-
   var reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   /* Mobile navigation */
@@ -94,23 +91,6 @@
       document.body.style.overflow = dialog.open ? 'hidden' : '';
     };
     dialog.addEventListener('toggle', syncScroll);
-  }
-
-  /* Quiet entrance reveal */
-  var revealables = document.querySelectorAll('.shots-rail, .feature-card, .split, .facts, .download-panel');
-  if (reduceMotion || !('IntersectionObserver' in window)) {
-    revealables.forEach(function (el) { el.classList.add('reveal', 'in'); });
-  } else {
-    revealables.forEach(function (el) { el.classList.add('reveal'); });
-    var observer = new IntersectionObserver(function (entries) {
-      entries.forEach(function (entry) {
-        if (entry.isIntersecting) {
-          entry.target.classList.add('in');
-          observer.unobserve(entry.target);
-        }
-      });
-    }, { rootMargin: '0px 0px -8% 0px', threshold: 0.05 });
-    revealables.forEach(function (el) { observer.observe(el); });
   }
 
   /* Release metadata from GitHub. Falls back to the version baked into the HTML. */
