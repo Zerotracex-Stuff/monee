@@ -48,8 +48,8 @@ String _allowanceSummary(AppState state, List<BudgetAllowance> entries) {
   return '$left budgeted left across active periods, less $bills in bills due before each budget period ends.';
 }
 
-/// Home card with today's safe-to-spend allowance and a 30-day balance
-/// forecast preview. Tapping it opens the full cash-flow sheet.
+/// Home card with today's safe-to-spend allowance. Tapping it opens the full
+/// cash-flow sheet with the 30 or 60-day balance forecast.
 class SafeToSpendCard extends StatelessWidget {
   const SafeToSpendCard({super.key});
 
@@ -59,10 +59,6 @@ class SafeToSpendCard extends StatelessWidget {
     final entries = state.safeToSpendBreakdown;
     final hasBudgets = entries.isNotEmpty;
     final safe = totalDailyAllowance(entries);
-    final forecast = state.forecastBalances(30);
-    final end = forecast.isEmpty ? state.totalBalanceBase : forecast.last;
-    final hidden = state.settings.hideAmounts;
-    final negative = end < 0;
 
     return GlassCard(
       radius: Radii.lg,
@@ -136,39 +132,6 @@ class SafeToSpendCard extends StatelessWidget {
           Text(
             _allowanceSummary(state, entries),
             style: context.texts.bodySmall?.copyWith(fontSize: 12, height: 1.4),
-          ),
-          const SizedBox(height: 14),
-          Container(height: 1, color: context.hairline),
-          const SizedBox(height: 12),
-          Row(
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text('30-day forecast', style: context.texts.bodySmall?.copyWith(fontSize: 11.5)),
-                    const SizedBox(height: 3),
-                    MoneyText(
-                      end,
-                      style: context.texts.titleMedium?.copyWith(
-                        fontFamily: 'Sora',
-                        color: negative ? MoneeColors.coral : context.colors.onSurface,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              if (!hidden)
-                SizedBox(
-                  width: 128,
-                  child: Sparkline(
-                    values: forecast,
-                    color: negative ? MoneeColors.coral : context.colors.primary,
-                    height: 38,
-                    strokeWidth: 2,
-                  ),
-                ),
-            ],
           ),
         ],
       ),

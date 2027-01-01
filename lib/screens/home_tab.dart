@@ -50,6 +50,24 @@ class HomeTab extends StatelessWidget {
     }
     final savingsRate = income > 0 ? (income - expense) / income : 0.0;
     final spendChange = prevExpense > 0 ? (expense - prevExpense) / prevExpense : null;
+    final net = income - expense;
+    final insightSaving = spendChange == null || spendChange <= 0;
+    final insightTone = insightSaving ? MoneeColors.mintDeep : MoneeColors.amber;
+    final insightWash = (insightSaving ? MoneeColors.mint : MoneeColors.amber).withValues(alpha: 0.13);
+    final insightIcon = spendChange == null
+        ? Icons.savings_rounded
+        : spendChange == 0
+            ? Icons.trending_flat_rounded
+            : spendChange < 0
+                ? Icons.trending_down_rounded
+                : Icons.trending_up_rounded;
+    final insightMessage = spendChange == null
+        ? 'You kept ${(savingsRate * 100).round()}% of your income this month.'
+        : spendChange == 0
+            ? 'Spending is level with last month.'
+            : spendChange < 0
+                ? 'Spending is ${(spendChange.abs() * 100).round()}% lower than last month.'
+                : 'Spending is ${(spendChange * 100).round()}% higher than last month.';
 
     // Daily expense trend for the last 14 days, drawn only when real data exists.
     final spark = List<double>.filled(14, 0);
@@ -478,9 +496,9 @@ class HomeTab extends StatelessWidget {
         if (showInsights) ...[
           SectionHeader(
             padding: const EdgeInsets.fromLTRB(4, 0, 4, 12),
-            title: 'Where money went',
-            subtitle: 'Top categories this month',
-            actionLabel: 'Insights',
+            title: 'Insights',
+            subtitle: 'Income, spending and where it went',
+            actionLabel: 'See all',
             onAction: () => onOpenTab?.call(3),
           ),
           GlassCard(
@@ -490,36 +508,92 @@ class HomeTab extends StatelessWidget {
               Haptics.tap();
               onOpenTab?.call(3);
             },
-            child: topCategories.isEmpty
-                ? Text('No spending this month yet', style: context.texts.bodyMedium)
-                : Column(
-                    children: [
-                      for (var i = 0; i < topCategories.length.clamp(0, 3).toInt(); i++) ...[
-                        _TopCategoryRow(
-                          categoryId: topCategories[i].key,
-                          amount: topCategories[i].value,
-                          max: topCategories.first.value,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(
+                      child: _InsightStat(
+                        label: 'Income',
+                        icon: Icons.south_west_rounded,
+                        color: MoneeColors.mintDeep,
+                        child: MoneyText(income, compact: true, style: context.texts.titleLarge?.copyWith(fontFamily: 'Sora')),
+                      ),
+                    ),
+                    Container(width: 1, height: 42, color: context.colors.outline.withValues(alpha: 0.3)),
+                    Expanded(
+                      child: _InsightStat(
+                        label: 'Spending',
+                        icon: Icons.north_east_rounded,
+                        color: MoneeColors.coral,
+                        child: MoneyText(expense, compact: true, style: context.texts.titleLarge?.copyWith(fontFamily: 'Sora')),
+                      ),
+                    ),
+                    Container(width: 1, height: 42, color: context.colors.outline.withValues(alpha: 0.3)),
+                    Expanded(
+                      child: _InsightStat(
+                        label: 'Net',
+                        icon: Icons.balance_rounded,
+                        color: net >= 0 ? MoneeColors.mintDeep : MoneeColors.coral,
+                        child: MoneyText(
+                          net,
+                          compact: true,
+                          signed: true,
+                          style: context.texts.titleLarge?.copyWith(
+                            fontFamily: 'Sora',
+                            color: net >= 0 ? MoneeColors.mintDeep : MoneeColors.coral,
+                          ),
                         ),
-                        if (i != topCategories.length.clamp(0, 3).toInt() - 1) const SizedBox(height: 16),
-                      ],
-                      if (savingsRate != 0) ...[
-                        const SizedBox(height: 20),
-                        Container(height: 1, color: context.hairline),
-                        const SizedBox(height: 12),
-                        Align(
-                          alignment: Alignment.centerLeft,
+                      ),
+                    ),
+                  ],
+                ),
+                if (spendChange != null || income > 0) ...[
+                  const SizedBox(height: 16),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+                    decoration: BoxDecoration(
+                      color: insightWash,
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                    child: Row(
+                      children: [
+                        Icon(insightIcon, size: 18, color: insightTone),
+                        const SizedBox(width: 8),
+                        Expanded(
                           child: Text(
-                            savingsRate >= 0.2
-                                ? 'You kept ${(savingsRate * 100).round()}% of your income this month.'
-                                : savingsRate >= 0
-                                    ? 'You kept ${(savingsRate * 100).round()}% of income this month. 20% is a common target.'
-                                    : 'Spending exceeded income this month.',
-                            style: context.texts.bodySmall,
+                            insightMessage,
+                            style: context.texts.bodySmall?.copyWith(fontSize: 12, color: context.colors.onSurface),
                           ),
                         ),
                       ],
-                    ],
+                    ),
                   ),
+                ],
+                const SizedBox(height: 18),
+                Container(height: 1, color: context.hairline),
+                const SizedBox(height: 14),
+                if (topCategories.isEmpty)
+                  Text('No spending this month yet', style: context.texts.bodyMedium)
+                else ...[
+                  Text(
+                    'TOP CATEGORIES',
+                    style: context.texts.labelSmall?.copyWith(letterSpacing: 0.6),
+                  ),
+                  const SizedBox(height: 12),
+                  for (var i = 0; i < topCategories.length.clamp(0, 3).toInt(); i++) ...[
+                    _TopCategoryRow(
+                      categoryId: topCategories[i].key,
+                      amount: topCategories[i].value,
+                      max: topCategories.first.value,
+                    ),
+                    if (i != topCategories.length.clamp(0, 3).toInt() - 1) const SizedBox(height: 14),
+                  ],
+                ],
+              ],
+            ),
           ),
         ],
       ],
@@ -929,6 +1003,33 @@ class _FigureCard extends StatelessWidget {
           Text(caption, maxLines: 1, overflow: TextOverflow.ellipsis, style: context.texts.bodySmall?.copyWith(fontSize: 11.5)),
         ],
       ),
+    );
+  }
+}
+
+class _InsightStat extends StatelessWidget {
+  final String label;
+  final IconData icon;
+  final Color color;
+  final Widget child;
+
+  const _InsightStat({required this.label, required this.icon, required this.color, required this.child});
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      children: [
+        Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(icon, size: 13, color: color),
+            const SizedBox(width: 4),
+            Text(label, style: context.texts.labelSmall?.copyWith(fontSize: 11)),
+          ],
+        ),
+        const SizedBox(height: 7),
+        FittedBox(fit: BoxFit.scaleDown, child: child),
+      ],
     );
   }
 }
