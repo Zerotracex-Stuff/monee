@@ -12,6 +12,7 @@ import 'automation_screen.dart';
 import 'categories_screen.dart';
 import 'data_screen.dart';
 import 'goals_screen.dart';
+import 'scan_pay_flow.dart';
 import 'settings_screen.dart';
 import 'tools_screen.dart';
 
@@ -96,6 +97,19 @@ class MoreTab extends StatelessWidget {
             ],
           ),
         ),
+        if (s.scanPayEnabled) ...[
+          const SizedBox(height: 12),
+          _WideTile(
+            icon: Icons.qr_code_scanner_rounded,
+            title: 'Scan & pay',
+            subtitle: 'Scan a UPI QR, pay in any UPI app and record the expense',
+            color: MoneeColors.mintDeep,
+            onTap: () {
+              Haptics.tap();
+              runScanPayFlow(context);
+            },
+          ),
+        ],
         const SizedBox(height: 16),
 
         // Quick numbers

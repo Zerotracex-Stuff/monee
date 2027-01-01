@@ -1,6 +1,7 @@
 package com.monee.app
 
 import android.Manifest
+import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.hardware.biometrics.BiometricManager
@@ -190,6 +191,40 @@ class MainActivity : FlutterActivity() {
         }
     }
 
+    /** Opens Android's UPI app chooser for a validated `upi://pay` link. */
+    private fun openUpiPay(rawUri: String?, result: MethodChannel.Result) {
+        if (rawUri.isNullOrBlank()) {
+            result.success("invalid")
+            return
+        }
+        val uri = try {
+            Uri.parse(rawUri)
+        } catch (e: Exception) {
+            result.success("invalid")
+            return
+        }
+        if (!"upi".equals(uri.scheme, ignoreCase = true) ||
+            !"pay".equals(uri.host, ignoreCase = true) ||
+            uri.getQueryParameter("pa").isNullOrBlank()
+        ) {
+            result.success("invalid")
+            return
+        }
+        val intent = Intent(Intent.ACTION_VIEW, uri)
+        try {
+            if (intent.resolveActivity(packageManager) == null) {
+                result.success("no_app")
+                return
+            }
+            startActivity(Intent.createChooser(intent, "Pay with UPI app"))
+            result.success("started")
+        } catch (e: ActivityNotFoundException) {
+            result.success("no_app")
+        } catch (e: Exception) {
+            result.success("failed:${e.message ?: "unknown"}")
+        }
+    }
+
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         val messenger = flutterEngine.dartExecutor.binaryMessenger
@@ -270,6 +305,27 @@ class MainActivity : FlutterActivity() {
                         val reminders = call.argument<List<Map<String, Any?>>>("reminders") ?: emptyList()
                         ReminderScheduler.sync(this, reminders)
                         result.success(null)
+                    }
+                    else -> result.notImplemented()
+                }
+            }
+
+        // UPI app handoff and app-settings shortcut for denied camera access
+        MethodChannel(messenger, "monee/upi")
+            .setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "openUpiPay" -> openUpiPay(call.argument<String>("uri"), result)
+                    "openAppSettings" -> {
+                        try {
+                            val intent = Intent(
+                                Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                Uri.parse("package:$packageName")
+                            ).apply { addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) }
+                            startActivity(intent)
+                            result.success(true)
+                        } catch (e: Exception) {
+                            result.success(false)
+                        }
                     }
                     else -> result.notImplemented()
                 }

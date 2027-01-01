@@ -13,6 +13,7 @@ import 'accounts_screen.dart';
 import 'budget_detail.dart';
 import 'goals_screen.dart';
 import 'home_customize_screen.dart';
+import 'scan_pay_flow.dart';
 import 'transaction_detail.dart';
 
 class HomeTab extends StatelessWidget {
@@ -142,6 +143,14 @@ class HomeTab extends StatelessWidget {
             ],
           ),
         ),
+        if (settings.scanPayEnabled) ...[
+          GlassIconButton(
+            icon: Icons.qr_code_scanner_rounded,
+            tooltip: 'Scan & pay',
+            onTap: () => runScanPayFlow(context),
+          ),
+          const SizedBox(width: 8),
+        ],
         GlassIconButton(
           icon: Icons.tune_rounded,
           tooltip: 'Customize Home',

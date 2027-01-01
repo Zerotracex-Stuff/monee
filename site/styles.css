@@ -631,6 +631,10 @@ h1 {
   padding-block: 96px;
 }
 
+.spotlight + .spotlight {
+  border-top: 0;
+}
+
 .spot-visual {
   margin: 0;
   display: flex;

@@ -13,6 +13,7 @@ import '../theme/app_theme.dart';
 import '../widgets/recede_route.dart';
 import '../widgets/ui.dart';
 import 'categories_screen.dart';
+import 'scan_pay_flow.dart';
 
 class TransactionEditorScreen extends StatefulWidget {
   final String? txId;
@@ -295,6 +296,13 @@ class _TransactionEditorScreenState extends State<TransactionEditorScreen> {
       if (state.accountById(template.accountId) != null) _accountId = template.accountId;
       _categoryTouched = true;
     });
+  }
+
+  Future<void> _scanAndPay() async {
+    if (_saving) return;
+    final navigator = Navigator.of(context);
+    final tx = await runScanPayFlow(context);
+    if (tx != null && mounted) navigator.pop();
   }
 
   Future<void> _pickImage() async {
@@ -746,6 +754,58 @@ class _TransactionEditorScreenState extends State<TransactionEditorScreen> {
                     ],
                   ),
                 ),
+
+                if (!_editing && state.settings.scanPayEnabled) ...[
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 14),
+                    child: Material(
+                      color: context.softSurface,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(18),
+                        side: context.cardBorder,
+                      ),
+                      clipBehavior: Clip.antiAlias,
+                      child: InkWell(
+                        key: const Key('editor-scan-pay'),
+                        onTap: _scanAndPay,
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                          child: Row(
+                            children: [
+                              Container(
+                                width: 40,
+                                height: 40,
+                                decoration: BoxDecoration(
+                                  color: MoneeColors.mint.withValues(alpha: 0.16),
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
+                                child: const Icon(Icons.qr_code_scanner_rounded, size: 21, color: MoneeColors.mintDeep),
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text('Scan & pay', style: context.texts.titleSmall),
+                                    const SizedBox(height: 1),
+                                    Text(
+                                      'Pay a UPI QR in your UPI app and record it here',
+                                      maxLines: 2,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: context.texts.bodySmall?.copyWith(fontSize: 11.5),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              Icon(Icons.chevron_right_rounded, color: context.colors.onSurfaceVariant),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
 
                 if (!_editing && state.templates.isNotEmpty) ...[
                   SizedBox(

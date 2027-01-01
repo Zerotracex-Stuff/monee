@@ -23,14 +23,17 @@ import 'package:monee/screens/goals_screen.dart';
 import 'package:monee/screens/home_customize_screen.dart';
 import 'package:monee/screens/lock_screen.dart';
 import 'package:monee/screens/onboarding_screen.dart';
+import 'package:monee/screens/scan_pay_flow.dart';
 import 'package:monee/screens/settings_screen.dart';
 import 'package:monee/screens/tools_screen.dart';
 import 'package:monee/screens/transaction_detail.dart';
 import 'package:monee/screens/transaction_editor.dart';
 import 'package:monee/theme/app_theme.dart';
+import 'package:monee/data/upi.dart';
 import 'package:monee/widgets/monee_shell.dart';
 import 'package:monee/widgets/recede_route.dart';
 import 'package:monee/widgets/safe_to_spend_card.dart';
+import 'package:monee/widgets/ui.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 import 'package:plugin_platform_interface/plugin_platform_interface.dart';
@@ -341,6 +344,23 @@ void main() {
     showCashFlowSheet(homeCtx!);
     await _frames(tester, 14);
     await _shot(tester, 'cash_flow');
+
+    // Scan & pay review sheet for a fixed-amount UPI QR.
+    homeCtx = null;
+    await tester.pumpWidget(_shell(_state, (c) => homeCtx = c));
+    await _frames(tester, 12);
+    final upiRequest = parseUpiQr(
+      'upi://pay?pa=chaiwala@okaxis&pn=Chai%20Wala&am=450.00&cu=INR&tr=TR12345&mc=5814',
+    )!;
+    showGlassSheet<void>(
+      homeCtx!,
+      (_) => ScanPaySheet(
+        request: upiRequest,
+        payHandler: (_) async => false,
+      ),
+    );
+    await _frames(tester, 14);
+    await _shot(tester, 'scan_pay');
 
     // Let lingering controllers and timers dispose cleanly.
     await tester.pumpWidget(const SizedBox.shrink());

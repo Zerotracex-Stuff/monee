@@ -4,20 +4,20 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Monee — the ledger that stays on your phone</title>
-  <meta name="description" content="Monee is an offline-first personal finance app for Android. Accounts, budgets, goals, bills and insights in one local ledger — no sign-up, PIN lock, free and open source.">
+  <meta name="description" content="Monee is an offline-first personal finance app for Android. Accounts, budgets, goals, bills, UPI scan &amp; pay and insights in one local ledger — no sign-up, PIN lock, free and open source.">
   <meta name="theme-color" content="#F5F4F0">
   <link rel="canonical" href="https://zerotracex-stuff.github.io/monee/">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="Monee">
   <meta property="og:title" content="Monee — the ledger that stays on your phone">
-  <meta property="og:description" content="Offline-first personal finance for Android: accounts, budgets, goals, bills, automation and insights in one local ledger. No sign-up, PIN lock, free and open source.">
+  <meta property="og:description" content="Offline-first personal finance for Android: accounts, budgets, goals, bills, UPI scan &amp; pay, automation and insights in one local ledger. No sign-up, PIN lock, free and open source.">
   <meta property="og:url" content="https://zerotracex-stuff.github.io/monee/">
   <meta property="og:image" content="https://zerotracex-stuff.github.io/monee/icon.png">
   <meta property="og:image:width" content="512">
   <meta property="og:image:height" content="512">
   <meta name="twitter:card" content="summary">
   <meta name="twitter:title" content="Monee — the ledger that stays on your phone">
-  <meta name="twitter:description" content="Offline-first personal finance for Android: accounts, budgets, goals, bills and insights in one local ledger.">
+  <meta name="twitter:description" content="Offline-first personal finance for Android: accounts, budgets, goals, bills, UPI scan &amp; pay and insights in one local ledger.">
   <meta name="twitter:image" content="https://zerotracex-stuff.github.io/monee/icon.png">
   <meta property="og:video" content="https://zerotracex-stuff.github.io/monee/monee-walkthrough.mp4">
   <meta property="og:video:type" content="video/mp4">
@@ -56,6 +56,7 @@
       <symbol id="i-chevron-left" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></symbol>
       <symbol id="i-chevron-right" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></symbol>
       <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12 4 4L19 7"/></symbol>
+      <symbol id="i-qr" viewBox="0 0 24 24"><rect x="4" y="4" width="6" height="6"/><rect x="14" y="4" width="6" height="6"/><rect x="4" y="14" width="6" height="6"/><path d="M14 14h2v2h-2zM18 14h2M14 18h2M18 18h2v2h-2z"/></symbol>
     </defs>
   </svg>
 
@@ -70,6 +71,7 @@
       </button>
       <nav class="site-nav" id="site-nav" aria-label="Primary">
         <a href="#screens">Screens</a>
+        <a href="#scan-pay">Scan &amp; pay</a>
         <a href="#walkthrough">Walkthrough</a>
         <a href="#features">Features</a>
         <a href="#privacy">Privacy</a>
@@ -85,7 +87,7 @@
         <div class="hero-copy">
           <p class="eyebrow"><span class="tick" aria-hidden="true"></span>Offline-first personal finance for Android</p>
           <h1 id="hero-title">The ledger that stays on your phone.</h1>
-          <p class="lede">Monee keeps accounts, budgets, goals, upcoming bills and insights in one quiet local ledger, with a PIN lock, biometric unlock and no sign-up.</p>
+          <p class="lede">Monee keeps accounts, budgets, goals, upcoming bills and insights in one quiet local ledger — and on Android, scan a UPI QR, pay in your UPI app and record the expense. PIN lock, biometric unlock and no sign-up.</p>
           <div class="actions">
             <a class="btn btn-primary btn-large" href="https://github.com/Zerotracex-Stuff/monee/releases/latest/download/Monee-latest.apk" data-apk-link>
               <svg class="icon" aria-hidden="true"><use href="#i-download"/></svg>
@@ -96,7 +98,7 @@
               Watch walkthrough
             </a>
           </div>
-          <p class="hero-meta"><span data-release-version>v1.6.1</span> · Android · Free and open source (MIT)</p>
+          <p class="hero-meta"><span data-release-version>v1.7.0</span> · Android · Free and open source (MIT)</p>
         </div>
         <figure class="hero-visual">
           <div class="phone phone-hero" data-parallax="0.14">
@@ -109,7 +111,7 @@
         <ul class="facts" aria-label="Monee at a glance">
           <li><strong>58</strong><span>currencies</span></li>
           <li><strong>100% offline</strong><span>no account needed</span></li>
-          <li><strong>Widget, shortcut &amp; share</strong><span>quick capture</span></li>
+          <li><strong>Scan &amp; pay</strong><span>UPI QR codes</span></li>
           <li><strong>Free &amp; open source</strong><span>MIT licensed</span></li>
         </ul>
       </div>
@@ -126,7 +128,7 @@
             <li>Check what is safe to spend and where the balance is heading</li>
             <li>Follow budgets, goals and insights as the month fills in</li>
           </ul>
-          <p class="walkthrough-note"><span data-release-version>v1.6.1</span> walkthrough · 1 min 6 s · portrait video with sound</p>
+          <p class="walkthrough-note"><span data-release-version>v1.7.0</span> walkthrough · 1 min 6 s · portrait video with sound</p>
         </div>
         <figure class="spot-visual walkthrough-visual">
           <div class="phone phone-video" data-parallax="0.12">
@@ -164,6 +166,12 @@
               <span class="phone"><img src="screenshots/home.png" width="780" height="1688" decoding="async" alt=""></span>
             </button>
             <figcaption><strong>Home</strong><span>Deep-ink balance card, per-account strip, safe to spend, budgets, the Insights widget, goals, upcoming bills and recent entries.</span></figcaption>
+          </figure>
+          <figure class="shot-card">
+            <button class="shot" type="button" aria-label="Open Scan and pay screenshot">
+              <span class="phone"><img src="screenshots/scan_pay.png" width="780" height="1688" decoding="async" alt=""></span>
+            </button>
+            <figcaption><strong>Scan &amp; pay</strong><span>Scan a UPI QR, check the payee and locked amount, pay in any UPI app and record the expense once you confirm.</span></figcaption>
           </figure>
           <figure class="shot-card">
             <button class="shot" type="button" aria-label="Open Activity screenshot">
@@ -265,7 +273,7 @@
             <button class="shot" type="button" aria-label="Open Settings screenshot">
               <span class="phone"><img src="screenshots/settings.png" width="780" height="1688" decoding="async" alt=""></span>
             </button>
-            <figcaption><strong>Settings</strong><span>Appearance, accent colour, glass, ambient light, security, reminders and updates.</span></figcaption>
+            <figcaption><strong>Settings</strong><span>Appearance, accent colour, glass, safe to spend, Scan &amp; pay defaults, security, reminders and updates.</span></figcaption>
           </figure>
           <figure class="shot-card">
             <button class="shot" type="button" aria-label="Open More screenshot">
@@ -318,6 +326,26 @@
             <li>Every scheduled item that drives the forecast</li>
           </ul>
         </div>
+      </div>
+    </section>
+
+    <section class="section spotlight" id="scan-pay" aria-labelledby="scanpay-title">
+      <div class="wrap split">
+        <div class="spot-copy">
+          <p class="kicker">Scan &amp; pay</p>
+          <h2 id="scanpay-title">Scan a UPI QR. Pay in your UPI app. Log it in Monee.</h2>
+          <p class="body-lg">Point Monee at any UPI payment QR — or pick a QR image from your gallery — and review the payee, amount, title, account and category before paying. Monee hands the payment to any installed UPI app, then records the expense once you confirm it went through. Monee never processes the payment or asks for your UPI PIN.</p>
+          <ul class="ticks">
+            <li>Fixed-amount QRs keep the amount locked; open amounts are entered in the sheet</li>
+            <li>Nothing is saved until you confirm — Not paid returns to your details</li>
+            <li>Default account and category rules live in Settings, with last-used remembered</li>
+          </ul>
+        </div>
+        <figure class="spot-visual">
+          <div class="phone" data-parallax="0.22">
+            <img src="screenshots/scan_pay.png" width="780" height="1688" decoding="async" alt="Monee Scan &amp; pay payment sheet showing a UPI payee, the locked amount and account and category choices">
+          </div>
+        </figure>
       </div>
     </section>
 
@@ -488,9 +516,18 @@
 
           <article class="feature-chapter">
             <div class="chapter-copy">
-              <p class="kicker">05 · Quick capture &amp; automation</p>
-              <h3>Log it before you open the app</h3>
-              <p class="chapter-lead">Start a transaction from the widget, a launcher shortcut or a shared bank message, and let rules, templates and calculators handle the repetitive parts.</p>
+              <p class="kicker">05 · Scan, quick capture &amp; automation</p>
+              <h3>Pay, log it and move on</h3>
+              <p class="chapter-lead">Scan a UPI QR to pay in any UPI app and record the expense, start a transaction from the widget, launcher shortcut or a shared bank message, then let rules, templates and calculators handle the repetitive parts.</p>
+              <div class="chapter-group">
+                <h4><span class="icon-wrap"><svg class="icon" aria-hidden="true"><use href="#i-qr"/></svg></span>Scan &amp; pay with UPI</h4>
+                <p>Scan a UPI QR with the camera or from the gallery, review the payee and amount, pay in any installed UPI app, then confirm to record the expense.</p>
+                <ul class="ticks">
+                  <li>Fixed-amount QR codes keep the amount locked; open amounts are typed in</li>
+                  <li>Not paid returns to the payment sheet with your details intact</li>
+                  <li>Settings turns Scan &amp; pay on or off and sets default account and category</li>
+                </ul>
+              </div>
               <div class="chapter-group">
                 <h4><span class="icon-wrap"><svg class="icon" aria-hidden="true"><use href="#i-bolt"/></svg></span>Quick capture everywhere</h4>
                 <p>Start a transaction before you open the full app, then finish it in the floating editor.</p>
@@ -646,7 +683,7 @@
           <div><dt>Price</dt><dd>Free · no ads · no subscriptions</dd></div>
           <div><dt>Privacy</dt><dd>Your data stays on your device</dd></div>
           <div><dt>Currencies</dt><dd>58 supported</dd></div>
-          <div><dt>Version</dt><dd><span data-release-version>v1.6.1</span> · updates install in place</dd></div>
+          <div><dt>Version</dt><dd><span data-release-version>v1.7.0</span> · updates install in place</dd></div>
           <div><dt>License</dt><dd>MIT</dd></div>
         </dl>
       </div>
@@ -669,7 +706,7 @@
               <svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg>
             </a>
           </div>
-          <p class="download-meta"><span data-release-version>v1.6.1</span><span data-release-meta>Android · GitHub Releases</span></p>
+          <p class="download-meta"><span data-release-version>v1.7.0</span><span data-release-meta>Android · GitHub Releases</span></p>
           <ol class="install-steps">
             <li><strong>Download Monee</strong> and open the file on your phone.</li>
             <li><strong>Allow installation from this source</strong> when Android asks.</li>

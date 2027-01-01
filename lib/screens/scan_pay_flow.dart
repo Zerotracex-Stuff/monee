@@ -1,0 +1,944 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:provider/provider.dart';
+
+import '../data/app_state.dart';
+import '../data/models.dart';
+import '../data/upi.dart';
+import '../data/upi_launcher.dart';
+import '../theme/app_theme.dart';
+import '../widgets/recede_route.dart';
+import '../widgets/ui.dart';
+import 'scan_pay_screen.dart';
+
+/// Opens the QR scanner, lets the person confirm the payment and hands off to
+/// a UPI app. Returns the recorded expense, or null if nothing was saved.
+Future<Tx?> runScanPayFlow(BuildContext context) async {
+  final state = context.read<AppState>();
+  if (!state.settings.scanPayEnabled) return null;
+  if (state.accounts.isEmpty) {
+    showMoneeSnack(context, 'Add an account first to use Scan & pay', error: true);
+    return null;
+  }
+  final request = await Navigator.of(context).push<UpiPaymentRequest>(
+    RecedePageRoute<UpiPaymentRequest>(builder: (_) => const ScanPayScreen()),
+  );
+  if (request == null || !context.mounted) return null;
+  final tx = await showGlassSheet<Tx>(
+    context,
+    (sheetContext) => ScanPaySheet(request: request),
+  );
+  if (tx != null && context.mounted) {
+    Haptics.success();
+    showMoneeSnack(context, 'Payment recorded');
+  }
+  return tx;
+}
+
+/// Final review sheet for a scanned UPI QR.
+///
+/// Shows the parsed payee, locks the amount when the QR sets it, pre-fills
+/// the configured account and category, then opens a UPI app. After the person
+/// returns to Monee it asks whether the payment went through before saving an
+/// expense into the ledger.
+class ScanPaySheet extends StatefulWidget {
+  final UpiPaymentRequest request;
+
+  /// Test hook that replaces the native UPI launch and lifecycle wait. Return
+  /// true when the person comes back to the confirmation step.
+  final Future<bool> Function(String uri)? payHandler;
+
+  const ScanPaySheet({super.key, required this.request, this.payHandler});
+
+  @override
+  State<ScanPaySheet> createState() => _ScanPaySheetState();
+}
+
+class _ScanPaySheetState extends State<ScanPaySheet> with WidgetsBindingObserver {
+  late final TextEditingController _titleController;
+  final TextEditingController _amountController = TextEditingController();
+
+  bool _initialized = false;
+  String? _accountId;
+  String? _categoryId;
+  bool _paying = false;
+  bool _awaitingReturn = false;
+  bool _leftForUpi = false;
+  bool _confirming = false;
+  bool _saving = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _titleController = TextEditingController(
+      text: widget.request.suggestedTitle,
+    );
+    if (widget.request.hasFixedAmount) {
+      _amountController.text = widget.request.amount!.toStringAsFixed(2);
+    }
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_initialized) return;
+    _initialized = true;
+    final state = context.read<AppState>();
+    _accountId = state.scanPayDefaultAccountId();
+    _categoryId = state.scanPayDefaultCategoryId();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _titleController.dispose();
+    _amountController.dispose();
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (!_awaitingReturn) return;
+    if (state == AppLifecycleState.inactive ||
+        state == AppLifecycleState.hidden ||
+        state == AppLifecycleState.paused) {
+      _leftForUpi = true;
+    } else if (state == AppLifecycleState.resumed && _leftForUpi) {
+      _awaitingReturn = false;
+      _leftForUpi = false;
+      if (!mounted) return;
+      setState(() {
+        _paying = false;
+        _confirming = true;
+      });
+    }
+  }
+
+  double? get _amountValue {
+    if (widget.request.hasFixedAmount) return widget.request.amount;
+    final parsed = double.tryParse(_amountController.text.replaceAll(',', '').trim());
+    if (parsed == null || !parsed.isFinite || parsed <= 0) return null;
+    final rounded = (parsed * 100).round() / 100;
+    return rounded > 0 ? rounded : null;
+  }
+
+  String _effectiveTitle() {
+    final typed = _titleController.text.trim();
+    return typed.isEmpty ? widget.request.suggestedTitle : typed;
+  }
+
+  Future<void> _pay() async {
+    if (_paying || _saving) return;
+    final state = context.read<AppState>();
+    final amount = _amountValue;
+    final account = state.accountById(_accountId);
+    final category = state.categoryById(_categoryId);
+    final categoryValid = category != null && state.scanPayCategories.any((c) => c.id == category!.id);
+
+    if (amount == null) {
+      Haptics.error();
+      showMoneeSnack(context, 'Enter an amount greater than zero', error: true);
+      return;
+    }
+    if (account == null) {
+      Haptics.error();
+      showMoneeSnack(context, 'Choose an account to pay from', error: true);
+      return;
+    }
+    if (!categoryValid) {
+      Haptics.error();
+      showMoneeSnack(context, 'Choose a category for this payment', error: true);
+      return;
+    }
+
+    final String uri;
+    try {
+      uri = buildUpiPayUri(
+        widget.request,
+        amount: amount,
+        note: _effectiveTitle(),
+      );
+    } catch (_) {
+      Haptics.error();
+      showMoneeSnack(context, 'This payment link is not valid', error: true);
+      return;
+    }
+
+    FocusScope.of(context).unfocus();
+
+    if (widget.payHandler != null) {
+      setState(() => _paying = true);
+      bool returned = false;
+      try {
+        returned = await widget.payHandler!(uri);
+      } catch (_) {
+        returned = false;
+      }
+      if (!mounted) return;
+      if (!returned) {
+        setState(() => _paying = false);
+        showMoneeSnack(context, 'Could not open a UPI app. Please try again.', error: true);
+        return;
+      }
+      setState(() {
+        _paying = false;
+        _confirming = true;
+      });
+      return;
+    }
+
+    setState(() {
+      _paying = true;
+      _awaitingReturn = true;
+      _leftForUpi = false;
+    });
+    final outcome = await UpiLauncher.openUpiPay(uri);
+    if (!mounted) return;
+    if (outcome != UpiLaunchOutcome.started) {
+      setState(() {
+        _paying = false;
+        _awaitingReturn = false;
+        _leftForUpi = false;
+      });
+      Haptics.error();
+      showMoneeSnack(context, upiLaunchErrorMessage(outcome), error: true);
+      return;
+    }
+    // The payment sheet stays open underneath the UPI app. The lifecycle
+    // observer above moves to the confirmation step when the person returns.
+  }
+
+  void _decline() {
+    if (_saving) return;
+    Haptics.tap();
+    setState(() => _confirming = false);
+  }
+
+  Future<void> _record() async {
+    if (_saving) return;
+    final state = context.read<AppState>();
+    final amount = _amountValue;
+    final account = state.accountById(_accountId);
+    final category = state.categoryById(_categoryId);
+    final categoryValid = category != null && state.scanPayCategories.any((c) => c.id == category!.id);
+
+    if (amount == null || account == null || category == null || !categoryValid) {
+      Haptics.error();
+      showMoneeSnack(context, 'Payment details are no longer valid', error: true);
+      setState(() => _confirming = false);
+      return;
+    }
+
+    setState(() => _saving = true);
+    try {
+      final now = DateTime.now();
+      final converted = account.currency == 'INR'
+          ? amount
+          : state.convert(amount, 'INR', account.currency);
+      final ledgerAmount = double.parse(converted.toStringAsFixed(2));
+      final title = _effectiveTitle();
+      final payee = widget.request.displayPayeeName;
+      final notes = <String>[
+        'Paid ${formatInr(amount)} to $payee (${widget.request.payeeAddress}) via UPI',
+        if (widget.request.transactionReference != null)
+          'Ref ${widget.request.transactionReference}',
+        if (widget.request.note.trim().isNotEmpty &&
+            widget.request.note.trim().toLowerCase() != title.toLowerCase())
+          'Note: ${widget.request.note.trim()}',
+      ];
+      final tx = Tx(
+        id: state.newId(),
+        title: title,
+        amount: -ledgerAmount,
+        categoryId: category.id,
+        accountId: account.id,
+        note: notes.join(' · '),
+        date: now,
+        createdAt: now,
+        updatedAt: now,
+        isPaid: true,
+        type: TxType.expense,
+        recurrence: Recurrence.none,
+        interval: 1,
+        goalContribution: false,
+      );
+      await state.saveTransaction(tx);
+      try {
+        await state.rememberScanPayChoice(account.id, category.id);
+      } catch (_) {
+        // The payment is already recorded; failing to remember the default is
+        // not worth interrupting the person for.
+      }
+      if (!mounted) return;
+      Haptics.success();
+      Navigator.of(context).pop(tx);
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _saving = false);
+      Haptics.error();
+      showMoneeSnack(context, 'Something went wrong while recording the payment', error: true);
+    }
+  }
+
+  Future<void> _pickAccount() async {
+    if (_paying || _saving) return;
+    final state = context.read<AppState>();
+    final accounts = state.scanPayAccounts;
+    final picked = await showGlassSheet<String>(
+      context,
+      (sheetContext) {
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const SheetHeader(
+              title: 'Choose account',
+              subtitle: 'This payment is recorded against the selected account.',
+            ),
+            if (accounts.isEmpty)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 12),
+                child: Text('Add an account first to pay with UPI.', style: sheetContext.texts.bodySmall),
+              )
+            else
+              for (final account in accounts)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: _PickerOption(
+                    icon: iconFor(account.icon),
+                    color: Color(account.color),
+                    title: account.name,
+                    subtitle:
+                        '${account.currency} · ${state.money(state.accountBalance(account.id), currency: account.currency)}',
+                    selected: account.id == _accountId,
+                    onTap: () => Navigator.of(sheetContext).pop(account.id),
+                  ),
+                ),
+            const SizedBox(height: 4),
+            SoftButton(
+              label: 'Cancel',
+              onPressed: () => Navigator.of(sheetContext).pop(),
+            ),
+          ],
+        );
+      },
+    );
+    if (picked == null || !mounted) return;
+    setState(() => _accountId = picked);
+  }
+
+  Future<void> _pickCategory() async {
+    if (_paying || _saving) return;
+    final state = context.read<AppState>();
+    final categories = state.scanPayCategories;
+    final picked = await showGlassSheet<String>(
+      context,
+      (sheetContext) {
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const SheetHeader(
+              title: 'Choose category',
+              subtitle: 'Pick where this payment belongs in your budget and insights.',
+            ),
+            if (categories.isEmpty)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 12),
+                child: Text('Add an expense category first.', style: sheetContext.texts.bodySmall),
+              )
+            else
+              for (final category in categories)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: _PickerOption(
+                    icon: iconFor(category.icon),
+                    color: Color(category.color),
+                    title: category.name,
+                    selected: category.id == _categoryId,
+                    onTap: () => Navigator.of(sheetContext).pop(category.id),
+                  ),
+                ),
+            const SizedBox(height: 4),
+            SoftButton(
+              label: 'Cancel',
+              onPressed: () => Navigator.of(sheetContext).pop(),
+            ),
+          ],
+        );
+      },
+    );
+    if (picked == null || !mounted) return;
+    setState(() => _categoryId = picked);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final state = context.watch<AppState>();
+    return PopScope(
+      canPop: !_saving,
+      child: _confirming
+          ? _buildConfirmation(context, state)
+          : _buildDetails(context, state),
+    );
+  }
+
+  Widget _payeeHeader(BuildContext context, {bool compact = false}) {
+    final request = widget.request;
+    return Row(
+      children: [
+        Container(
+          width: compact ? 42 : 48,
+          height: compact ? 42 : 48,
+          decoration: BoxDecoration(
+            color: MoneeColors.mint.withValues(alpha: context.isDark ? 0.18 : 0.14),
+            borderRadius: BorderRadius.circular(compact ? 14 : 16),
+          ),
+          child: const Icon(Icons.storefront_rounded, color: MoneeColors.mintDeep, size: 23),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                request.displayPayeeName,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: context.texts.titleMedium?.copyWith(fontWeight: FontWeight.w700),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                request.maskedPayeeAddress,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: context.texts.bodySmall?.copyWith(
+                  fontFamily: 'Sora',
+                  fontSize: 11.5,
+                  letterSpacing: 0.1,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildDetails(BuildContext context, AppState state) {
+    final request = widget.request;
+    final fixed = request.hasFixedAmount;
+    final amount = _amountValue;
+    final account = state.accountById(_accountId);
+    final category = state.categoryById(_categoryId);
+    final categoryValid = category != null && state.scanPayCategories.any((c) => c.id == category!.id);
+    final canPay = !_paying && !_saving && amount != null && account != null && categoryValid;
+    final missingChoice = account == null || !categoryValid;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const SheetHeader(
+          title: 'Confirm payment',
+          subtitle: 'Check the details before opening your UPI app.',
+        ),
+        Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            color: context.mutedSurface,
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(color: context.hairline),
+          ),
+          child: _payeeHeader(context),
+        ),
+        const SizedBox(height: 14),
+        Container(
+          padding: const EdgeInsets.fromLTRB(18, 16, 18, 16),
+          decoration: BoxDecoration(
+            color: MoneeColors.heroInk,
+            borderRadius: BorderRadius.circular(24),
+            border: Border.all(color: Colors.white.withValues(alpha: 0.06)),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  Text(
+                    'AMOUNT',
+                    style: context.texts.labelSmall?.copyWith(
+                      color: MoneeColors.heroInkText.withValues(alpha: 0.52),
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: 1.1,
+                    ),
+                  ),
+                  const Spacer(),
+                  Icon(
+                    fixed ? Icons.lock_rounded : Icons.edit_rounded,
+                    size: 13,
+                    color: MoneeColors.heroInkText.withValues(alpha: 0.55),
+                  ),
+                  const SizedBox(width: 5),
+                  Text(
+                    fixed ? 'Set by QR' : 'You enter amount',
+                    style: context.texts.labelSmall?.copyWith(
+                      color: MoneeColors.heroInkText.withValues(alpha: 0.6),
+                      fontSize: 11,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 4),
+              if (fixed)
+                Row(
+                  children: [
+                    Expanded(
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerLeft,
+                        child: Text(
+                          formatInr(request.amount!),
+                          style: const TextStyle(
+                            fontFamily: 'Sora',
+                            fontSize: 38,
+                            fontWeight: FontWeight.w600,
+                            letterSpacing: -0.6,
+                            color: MoneeColors.heroInkText,
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Container(
+                      width: 34,
+                      height: 34,
+                      decoration: BoxDecoration(
+                        color: Colors.white.withValues(alpha: 0.08),
+                        shape: BoxShape.circle,
+                      ),
+                      child: const Icon(Icons.lock_rounded, size: 17, color: MoneeColors.mint),
+                    ),
+                  ],
+                )
+              else
+                Row(
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.only(top: 2),
+                      child: Text(
+                        '₹',
+                        style: context.texts.headlineMedium?.copyWith(
+                          fontFamily: 'Sora',
+                          fontSize: 26,
+                          fontWeight: FontWeight.w500,
+                          color: MoneeColors.heroInkText.withValues(alpha: 0.55),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: TextField(
+                        key: const Key('scan-pay-amount'),
+                        controller: _amountController,
+                        keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                        inputFormatters: [_TwoDecimalFormatter()],
+                        cursorColor: MoneeColors.mint,
+                        onChanged: (_) => setState(() {}),
+                        style: const TextStyle(
+                          fontFamily: 'Sora',
+                          fontSize: 36,
+                          fontWeight: FontWeight.w600,
+                          letterSpacing: -0.6,
+                          color: MoneeColors.heroInkText,
+                        ),
+                        decoration: InputDecoration(
+                          hintText: '0.00',
+                          hintStyle: const TextStyle(
+                            fontFamily: 'Sora',
+                            fontSize: 36,
+                            fontWeight: FontWeight.w600,
+                            letterSpacing: -0.6,
+                            color: Color(0x55F5F3EE),
+                          ),
+                          filled: false,
+                          isDense: true,
+                          contentPadding: EdgeInsets.zero,
+                          border: InputBorder.none,
+                          enabledBorder: InputBorder.none,
+                          focusedBorder: InputBorder.none,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              const SizedBox(height: 6),
+              Text(
+                fixed
+                    ? 'Amount set by this QR'
+                    : 'Enter the amount to pay in INR',
+                style: context.texts.bodySmall?.copyWith(
+                  color: MoneeColors.heroInkText.withValues(alpha: 0.58),
+                  fontSize: 11.5,
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 14),
+        MoneeTextField(
+          key: const Key('scan-pay-title'),
+          controller: _titleController,
+          label: 'Title',
+          hint: 'What is this payment for?',
+          icon: Icons.edit_note_rounded,
+          maxLength: 80,
+          textCapitalization: TextCapitalization.sentences,
+          onChanged: (_) => setState(() {}),
+        ),
+        const SizedBox(height: 10),
+        _ChoiceRow(
+          key: const Key('scan-pay-account'),
+          icon: account == null ? Icons.account_balance_wallet_rounded : iconFor(account.icon),
+          iconColor: account == null ? context.colors.onSurfaceVariant : Color(account.color),
+          label: 'Account',
+          value: account == null ? 'Choose account' : '${account.name} · ${account.currency}',
+          selected: account != null,
+          onTap: _pickAccount,
+        ),
+        const SizedBox(height: 10),
+        _ChoiceRow(
+          key: const Key('scan-pay-category'),
+          icon: category == null ? Icons.category_rounded : iconFor(category.icon),
+          iconColor: category == null ? context.colors.onSurfaceVariant : Color(category.color),
+          label: 'Category',
+          value: categoryValid ? category!.name : 'Choose category',
+          selected: categoryValid,
+          onTap: _pickCategory,
+        ),
+        if (missingChoice)
+          Padding(
+            padding: const EdgeInsets.only(top: 10, left: 4, right: 4),
+            child: Row(
+              children: [
+                Icon(Icons.info_outline_rounded, size: 15, color: context.colors.onSurfaceVariant),
+                const SizedBox(width: 7),
+                Expanded(
+                  child: Text(
+                    account == null && !categoryValid
+                        ? 'Choose an account and category to continue.'
+                        : account == null
+                            ? 'Choose an account to continue.'
+                            : 'Choose a category to continue.',
+                    style: context.texts.bodySmall?.copyWith(fontSize: 11.5),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        if (account != null && account.currency != 'INR' && amount != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 10, left: 4, right: 4),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Icon(Icons.currency_exchange_rounded, size: 15, color: context.colors.onSurfaceVariant),
+                const SizedBox(width: 7),
+                Expanded(
+                  child: Text(
+                    'Pays ${formatInr(amount)} · records as ${state.money(state.convert(amount, 'INR', account.currency), currency: account.currency)} in ${account.name}',
+                    style: context.texts.bodySmall?.copyWith(fontSize: 11.5, height: 1.4),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        const SizedBox(height: 18),
+        GradientButton(
+          key: const Key('scan-pay-pay-button'),
+          label: _paying
+              ? 'Opening UPI app…'
+              : (amount != null ? 'Pay ${formatInr(amount)} with UPI app' : 'Pay with UPI app'),
+          icon: _paying ? null : Icons.open_in_new_rounded,
+          loading: _paying,
+          onPressed: canPay ? _pay : null,
+        ),
+        const SizedBox(height: 10),
+        Text(
+          'You’ll finish the payment in your UPI app. Monee records it after you confirm.',
+          textAlign: TextAlign.center,
+          style: context.texts.bodySmall?.copyWith(fontSize: 11.5, height: 1.4),
+        ),
+        const SizedBox(height: 6),
+      ],
+    );
+  }
+
+  Widget _buildConfirmation(BuildContext context, AppState state) {
+    final amount = _amountValue;
+    final account = state.accountById(_accountId);
+    final category = state.categoryById(_categoryId);
+    final payee = widget.request.displayPayeeName;
+    final converted = amount != null && account != null && account.currency != 'INR'
+        ? state.money(state.convert(amount, 'INR', account.currency), currency: account.currency)
+        : null;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const SheetHeader(
+          title: 'Did you complete this payment?',
+          subtitle: 'Monee only records it once you confirm. If the payment did not go through, nothing is saved.',
+        ),
+        Container(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: context.mutedSurface,
+            borderRadius: BorderRadius.circular(22),
+            border: Border.all(color: context.hairline),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _payeeHeader(context, compact: true),
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 12),
+                child: Divider(height: 1, color: context.hairline),
+              ),
+              _SummaryRow(label: 'Amount', value: amount == null ? '—' : formatInr(amount), strong: true),
+              _SummaryRow(label: 'Title', value: _effectiveTitle()),
+              _SummaryRow(label: 'Account', value: account == null ? '—' : '${account.name} · ${account.currency}'),
+              _SummaryRow(label: 'Category', value: category?.name ?? '—'),
+              if (converted != null) _SummaryRow(label: 'Recorded as', value: converted),
+            ],
+          ),
+        ),
+        const SizedBox(height: 20),
+        GradientButton(
+          key: const Key('scan-pay-confirm'),
+          label: 'I paid — record expense',
+          icon: Icons.check_rounded,
+          loading: _saving,
+          onPressed: _saving ? null : _record,
+        ),
+        const SizedBox(height: 10),
+        SoftButton(
+          key: const Key('scan-pay-decline'),
+          label: 'Not paid',
+          onPressed: _saving ? null : _decline,
+        ),
+        const SizedBox(height: 10),
+        Text(
+          'Nothing is saved until you confirm.',
+          textAlign: TextAlign.center,
+          style: context.texts.bodySmall?.copyWith(fontSize: 11.5),
+        ),
+        const SizedBox(height: 6),
+      ],
+    );
+  }
+}
+
+class _ChoiceRow extends StatelessWidget {
+  final IconData icon;
+  final Color iconColor;
+  final String label;
+  final String value;
+  final bool selected;
+  final VoidCallback onTap;
+
+  const _ChoiceRow({
+    super.key,
+    required this.icon,
+    required this.iconColor,
+    required this.label,
+    required this.value,
+    required this.selected,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: context.softSurface,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+        side: BorderSide(color: context.hairline),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: () {
+          Haptics.tap();
+          onTap();
+        },
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
+          child: Row(
+            children: [
+              Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(
+                  color: iconColor.withValues(alpha: 0.14),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Icon(icon, size: 20, color: iconColor),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      label,
+                      style: context.texts.bodySmall?.copyWith(fontSize: 11.5),
+                    ),
+                    const SizedBox(height: 1),
+                    Text(
+                      value,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: context.texts.titleSmall?.copyWith(
+                        color: selected ? context.colors.onSurface : context.colors.onSurfaceVariant,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 6),
+              Icon(
+                Icons.chevron_right_rounded,
+                size: 20,
+                color: context.colors.onSurfaceVariant.withValues(alpha: 0.8),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _PickerOption extends StatelessWidget {
+  final IconData icon;
+  final Color color;
+  final String title;
+  final String? subtitle;
+  final bool selected;
+  final VoidCallback onTap;
+
+  const _PickerOption({
+    required this.icon,
+    required this.color,
+    required this.title,
+    this.subtitle,
+    required this.selected,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: selected ? color.withValues(alpha: context.isDark ? 0.16 : 0.09) : context.softSurface,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(Radii.md),
+        side: BorderSide(color: selected ? color.withValues(alpha: 0.45) : context.hairline),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: () {
+          Haptics.tap();
+          onTap();
+        },
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          child: Row(
+            children: [
+              Container(
+                width: 38,
+                height: 38,
+                decoration: BoxDecoration(
+                  color: color.withValues(alpha: 0.14),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Icon(icon, size: 19, color: color),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: context.texts.titleSmall?.copyWith(fontSize: 14, fontWeight: FontWeight.w600),
+                    ),
+                    if (subtitle != null) ...[
+                      const SizedBox(height: 2),
+                      Text(
+                        subtitle!,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: context.texts.bodySmall?.copyWith(fontSize: 11.5),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+              if (selected)
+                Padding(
+                  padding: const EdgeInsets.only(left: 8),
+                  child: Icon(Icons.check_circle_rounded, size: 19, color: context.colors.primary),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _SummaryRow extends StatelessWidget {
+  final String label;
+  final String value;
+  final bool strong;
+
+  const _SummaryRow({required this.label, required this.value, this.strong = false});
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 5),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(label, style: context.texts.bodySmall),
+          const SizedBox(width: 16),
+          Expanded(
+            child: Text(
+              value,
+              textAlign: TextAlign.right,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: context.texts.bodyMedium?.copyWith(
+                fontWeight: FontWeight.w600,
+                fontFamily: strong ? 'Sora' : null,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _TwoDecimalFormatter extends TextInputFormatter {
+  static final RegExp _pattern = RegExp(r'^\d{0,9}(\.\d{0,2})?$');
+
+  @override
+  TextEditingValue formatEditUpdate(TextEditingValue oldValue, TextEditingValue newValue) {
+    if (newValue.text.isEmpty) return newValue;
+    return _pattern.hasMatch(newValue.text) ? newValue : oldValue;
+  }
+}

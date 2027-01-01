@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import '../app_version.dart';
 import '../data/app_state.dart';
 import '../data/currency.dart';
+import '../data/models.dart';
 import '../data/reminder_service.dart';
 import '../data/security_service.dart';
 import '../theme/ambient_background.dart';
@@ -361,6 +362,145 @@ class SettingsScreen extends StatelessWidget {
     showMoneeSnack(context, ok ? 'Exchange rates updated' : 'Could not fetch rates — keeping saved values', error: !ok);
   }
 
+  Future<void> _pickScanPayAccount(BuildContext context) async {
+    final state = context.read<AppState>();
+    final current = state.settings;
+    final accounts = state.scanPayAccounts;
+    final result = await showGlassSheet<String>(context, (sheetContext) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const SheetHeader(
+            title: 'Default account',
+            subtitle: 'Which account new UPI payments are recorded against.',
+          ),
+          _ModeOption(
+            icon: Icons.history_rounded,
+            title: 'Last used',
+            subtitle: 'Remember the account from your previous UPI payment',
+            selected: current.scanPayAccountMode == kScanPayModeLast,
+            onTap: () => Navigator.of(sheetContext).pop(kScanPayModeLast),
+          ),
+          const SizedBox(height: 8),
+          _ModeOption(
+            icon: Icons.touch_app_rounded,
+            title: 'Ask every time',
+            subtitle: 'Choose an account on each payment',
+            selected: current.scanPayAccountMode == kScanPayModeAsk,
+            onTap: () => Navigator.of(sheetContext).pop(kScanPayModeAsk),
+          ),
+          const SizedBox(height: 16),
+          Text('Always use', style: sheetContext.texts.labelSmall),
+          const SizedBox(height: 8),
+          if (accounts.isEmpty)
+            Text('Add an account first to pick one here.', style: sheetContext.texts.bodySmall)
+          else
+            for (final account in accounts)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: _ModeOption(
+                  icon: iconFor(account.icon),
+                  iconColor: Color(account.color),
+                  title: account.name,
+                  subtitle: '${account.currency} · always use this account',
+                  selected: current.scanPayAccountMode == kScanPayModeFixed && current.scanPayAccountId == account.id,
+                  onTap: () => Navigator.of(sheetContext).pop('fixed:${account.id}'),
+                ),
+              ),
+          const SizedBox(height: 8),
+          SoftButton(label: 'Cancel', onPressed: () => Navigator.of(sheetContext).pop()),
+          const SizedBox(height: 4),
+        ],
+      );
+    });
+    if (result == null || !context.mounted) return;
+    final latest = state.settings;
+    if (result == kScanPayModeLast) {
+      await state.updateSettings(latest.copyWith(scanPayAccountMode: kScanPayModeLast, scanPayAccountId: null));
+    } else if (result == kScanPayModeAsk) {
+      await state.updateSettings(latest.copyWith(scanPayAccountMode: kScanPayModeAsk, scanPayAccountId: null));
+    } else if (result.startsWith('fixed:')) {
+      await state.updateSettings(latest.copyWith(
+        scanPayAccountMode: kScanPayModeFixed,
+        scanPayAccountId: result.substring('fixed:'.length),
+      ));
+    }
+  }
+
+  Future<void> _pickScanPayCategory(BuildContext context) async {
+    final state = context.read<AppState>();
+    final current = state.settings;
+    final categories = state.scanPayCategories;
+    final result = await showGlassSheet<String>(context, (sheetContext) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const SheetHeader(
+            title: 'Default category',
+            subtitle: 'How new UPI payments are filed in budgets and insights.',
+          ),
+          _ModeOption(
+            icon: Icons.history_rounded,
+            title: 'Last used',
+            subtitle: 'Remember the category from your previous UPI payment',
+            selected: current.scanPayCategoryMode == kScanPayModeLast,
+            onTap: () => Navigator.of(sheetContext).pop(kScanPayModeLast),
+          ),
+          const SizedBox(height: 8),
+          _ModeOption(
+            icon: Icons.touch_app_rounded,
+            title: 'Ask every time',
+            subtitle: 'Choose a category on each payment',
+            selected: current.scanPayCategoryMode == kScanPayModeAsk,
+            onTap: () => Navigator.of(sheetContext).pop(kScanPayModeAsk),
+          ),
+          const SizedBox(height: 16),
+          Text('Always use', style: sheetContext.texts.labelSmall),
+          const SizedBox(height: 8),
+          if (categories.isEmpty)
+            Text('Add an expense category first to pick one here.', style: sheetContext.texts.bodySmall)
+          else
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final category in categories)
+                  ChoicePill(
+                    label: category.name,
+                    icon: iconFor(category.icon),
+                    selected: current.scanPayCategoryMode == kScanPayModeFixed && current.scanPayCategoryId == category.id,
+                    onTap: () => Navigator.of(sheetContext).pop('fixed:${category.id}'),
+                  ),
+              ],
+            ),
+          const SizedBox(height: 16),
+          SoftButton(label: 'Cancel', onPressed: () => Navigator.of(sheetContext).pop()),
+          const SizedBox(height: 4),
+        ],
+      );
+    });
+    if (result == null || !context.mounted) return;
+    final latest = state.settings;
+    if (result == kScanPayModeLast) {
+      await state.updateSettings(latest.copyWith(scanPayCategoryMode: kScanPayModeLast, scanPayCategoryId: null));
+    } else if (result == kScanPayModeAsk) {
+      await state.updateSettings(latest.copyWith(scanPayCategoryMode: kScanPayModeAsk, scanPayCategoryId: null));
+    } else if (result.startsWith('fixed:')) {
+      await state.updateSettings(latest.copyWith(
+        scanPayCategoryMode: kScanPayModeFixed,
+        scanPayCategoryId: result.substring('fixed:'.length),
+      ));
+    }
+  }
+
+  Future<void> _resetScanPayRemembered(BuildContext context) async {
+    final state = context.read<AppState>();
+    await state.resetScanPayRemembered();
+    if (!context.mounted) return;
+    Haptics.success();
+    showMoneeSnack(context, 'Remembered scan & pay choices cleared');
+  }
+
   @override
   Widget build(BuildContext context) {
     final state = context.watch<AppState>();
@@ -661,6 +801,58 @@ class SettingsScreen extends StatelessWidget {
             ),
           ),
 
+          _Label('Scan & pay'),
+          GlassCard(
+            radius: 24,
+            padding: const EdgeInsets.symmetric(vertical: 4),
+            child: Column(
+              children: [
+                _SwitchTile(
+                  icon: Icons.qr_code_scanner_rounded,
+                  title: 'Scan & pay',
+                  subtitle: 'Scan UPI QR codes and pay in any installed UPI app',
+                  value: s.scanPayEnabled,
+                  onChanged: (v) {
+                    Haptics.tap();
+                    state.updateSettings(state.settings.copyWith(scanPayEnabled: v));
+                  },
+                ),
+                SettingTile(
+                  icon: Icons.account_balance_wallet_rounded,
+                  iconColor: MoneeColors.mintDeep,
+                  title: 'Default account',
+                  subtitle: _scanPayAccountSummary(state),
+                  trailing: const Icon(Icons.chevron_right_rounded, size: 20),
+                  onTap: () => _pickScanPayAccount(context),
+                ),
+                Divider(height: 1, indent: 60, color: context.colors.outline.withValues(alpha: 0.18)),
+                SettingTile(
+                  icon: Icons.category_rounded,
+                  iconColor: MoneeColors.indigo,
+                  title: 'Default category',
+                  subtitle: _scanPayCategorySummary(state),
+                  trailing: const Icon(Icons.chevron_right_rounded, size: 20),
+                  onTap: () => _pickScanPayCategory(context),
+                ),
+                Divider(height: 1, indent: 60, color: context.colors.outline.withValues(alpha: 0.18)),
+                SettingTile(
+                  icon: Icons.restart_alt_rounded,
+                  iconColor: MoneeColors.amber,
+                  title: 'Reset remembered choices',
+                  subtitle: (s.scanPayLastAccountId == null && s.scanPayLastCategoryId == null)
+                      ? 'Nothing remembered yet'
+                      : 'Forget the last used account and category',
+                  trailing: (s.scanPayLastAccountId == null && s.scanPayLastCategoryId == null)
+                      ? null
+                      : const Icon(Icons.chevron_right_rounded, size: 20),
+                  onTap: (s.scanPayLastAccountId == null && s.scanPayLastCategoryId == null)
+                      ? null
+                      : () => _resetScanPayRemembered(context),
+                ),
+              ],
+            ),
+          ),
+
           _Label('Hidden savings'),
           GlassCard(
             radius: 24,
@@ -931,6 +1123,113 @@ class _SwitchTile extends StatelessWidget {
         ),
         if (!last) Divider(height: 1, indent: 64, color: context.colors.outline.withValues(alpha: 0.18)),
       ],
+    );
+  }
+}
+
+
+String _scanPayAccountSummary(AppState state) {
+  final s = state.settings;
+  switch (s.scanPayAccountMode) {
+    case kScanPayModeAsk:
+      return 'Ask every time';
+    case kScanPayModeFixed:
+      final fixed = state.accountById(s.scanPayAccountId);
+      return fixed == null ? 'Always use an account' : 'Always use ${fixed.name}';
+    default:
+      final remembered = state.accountById(s.scanPayLastAccountId);
+      return remembered == null ? 'Last used' : 'Last used · ${remembered.name}';
+  }
+}
+
+String _scanPayCategorySummary(AppState state) {
+  final s = state.settings;
+  switch (s.scanPayCategoryMode) {
+    case kScanPayModeAsk:
+      return 'Ask every time';
+    case kScanPayModeFixed:
+      final fixed = state.categoryById(s.scanPayCategoryId);
+      return fixed == null ? 'Always use a category' : 'Always use ${fixed.name}';
+    default:
+      final remembered = state.categoryById(s.scanPayLastCategoryId);
+      return remembered == null ? 'Last used' : 'Last used · ${remembered.name}';
+  }
+}
+
+class _ModeOption extends StatelessWidget {
+  final IconData? icon;
+  final Color? iconColor;
+  final String title;
+  final String subtitle;
+  final bool selected;
+  final VoidCallback onTap;
+
+  const _ModeOption({
+    this.icon,
+    this.iconColor,
+    required this.title,
+    required this.subtitle,
+    required this.selected,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final tint = iconColor ?? context.colors.primary;
+    return Material(
+      color: selected ? tint.withValues(alpha: context.isDark ? 0.16 : 0.09) : context.softSurface,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(Radii.md),
+        side: BorderSide(color: selected ? tint.withValues(alpha: 0.45) : context.hairline),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: () {
+          Haptics.tap();
+          onTap();
+        },
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          child: Row(
+            children: [
+              Container(
+                width: 36,
+                height: 36,
+                decoration: BoxDecoration(
+                  color: icon == null
+                      ? context.mutedSurface
+                      : tint.withValues(alpha: iconColor == null ? 0.14 : 0.16),
+                  borderRadius: BorderRadius.circular(11),
+                ),
+                child: Icon(
+                  icon ?? Icons.tune_rounded,
+                  size: 18,
+                  color: icon == null ? context.colors.onSurfaceVariant : tint,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      style: context.texts.titleSmall?.copyWith(fontSize: 14, fontWeight: FontWeight.w600),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(subtitle, style: context.texts.bodySmall?.copyWith(fontSize: 11.5)),
+                  ],
+                ),
+              ),
+              if (selected)
+                Padding(
+                  padding: const EdgeInsets.only(left: 8),
+                  child: Icon(Icons.check_circle_rounded, size: 19, color: context.colors.primary),
+                ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }

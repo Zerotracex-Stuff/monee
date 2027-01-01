@@ -782,6 +782,17 @@ const List<String> kHomeSectionKeys = [
   'recent',
 ];
 
+/// How Scan & pay picks the ledger account or category for a payment.
+const String kScanPayModeLast = 'last';
+const String kScanPayModeFixed = 'fixed';
+const String kScanPayModeAsk = 'ask';
+
+String _scanPayMode(dynamic value) {
+  final text = value?.toString();
+  if (text == kScanPayModeFixed || text == kScanPayModeAsk) return text!;
+  return kScanPayModeLast;
+}
+
 class AppSettings {
   final String themeMode;
   final int accent;
@@ -811,6 +822,13 @@ class AppSettings {
   final bool autoPostRecurring;
   final bool biometricEnabled;
   final bool hideInRecents;
+  final bool scanPayEnabled;
+  final String scanPayAccountMode;
+  final String? scanPayAccountId;
+  final String scanPayCategoryMode;
+  final String? scanPayCategoryId;
+  final String? scanPayLastAccountId;
+  final String? scanPayLastCategoryId;
 
   const AppSettings({
     this.themeMode = 'system',
@@ -851,6 +869,13 @@ class AppSettings {
     this.autoPostRecurring = true,
     this.biometricEnabled = false,
     this.hideInRecents = false,
+    this.scanPayEnabled = true,
+    this.scanPayAccountMode = kScanPayModeLast,
+    this.scanPayAccountId,
+    this.scanPayCategoryMode = kScanPayModeLast,
+    this.scanPayCategoryId,
+    this.scanPayLastAccountId,
+    this.scanPayLastCategoryId,
   });
 
   AppSettings copyWith({
@@ -882,6 +907,13 @@ class AppSettings {
     bool? autoPostRecurring,
     bool? biometricEnabled,
     bool? hideInRecents,
+    bool? scanPayEnabled,
+    String? scanPayAccountMode,
+    Object? scanPayAccountId = kUnset,
+    String? scanPayCategoryMode,
+    Object? scanPayCategoryId = kUnset,
+    Object? scanPayLastAccountId = kUnset,
+    Object? scanPayLastCategoryId = kUnset,
   }) =>
       AppSettings(
         themeMode: themeMode ?? this.themeMode,
@@ -912,6 +944,13 @@ class AppSettings {
         autoPostRecurring: autoPostRecurring ?? this.autoPostRecurring,
         biometricEnabled: biometricEnabled ?? this.biometricEnabled,
         hideInRecents: hideInRecents ?? this.hideInRecents,
+        scanPayEnabled: scanPayEnabled ?? this.scanPayEnabled,
+        scanPayAccountMode: _scanPayMode(scanPayAccountMode ?? this.scanPayAccountMode),
+        scanPayAccountId: scanPayAccountId == kUnset ? this.scanPayAccountId : scanPayAccountId as String?,
+        scanPayCategoryMode: _scanPayMode(scanPayCategoryMode ?? this.scanPayCategoryMode),
+        scanPayCategoryId: scanPayCategoryId == kUnset ? this.scanPayCategoryId : scanPayCategoryId as String?,
+        scanPayLastAccountId: scanPayLastAccountId == kUnset ? this.scanPayLastAccountId : scanPayLastAccountId as String?,
+        scanPayLastCategoryId: scanPayLastCategoryId == kUnset ? this.scanPayLastCategoryId : scanPayLastCategoryId as String?,
       );
 
   Map<String, dynamic> toJson() => {
@@ -943,6 +982,13 @@ class AppSettings {
         'autoPostRecurring': autoPostRecurring,
         'biometricEnabled': biometricEnabled,
         'hideInRecents': hideInRecents,
+        'scanPayEnabled': scanPayEnabled,
+        'scanPayAccountMode': scanPayAccountMode,
+        'scanPayAccountId': scanPayAccountId,
+        'scanPayCategoryMode': scanPayCategoryMode,
+        'scanPayCategoryId': scanPayCategoryId,
+        'scanPayLastAccountId': scanPayLastAccountId,
+        'scanPayLastCategoryId': scanPayLastCategoryId,
       };
 
   factory AppSettings.fromJson(Map<String, dynamic> j) {
@@ -1003,6 +1049,13 @@ class AppSettings {
       autoPostRecurring: j['autoPostRecurring'] != false,
       biometricEnabled: j['biometricEnabled'] == true,
       hideInRecents: j['hideInRecents'] == true,
+      scanPayEnabled: j['scanPayEnabled'] != false,
+      scanPayAccountMode: _scanPayMode(j['scanPayAccountMode']),
+      scanPayAccountId: j['scanPayAccountId'] as String?,
+      scanPayCategoryMode: _scanPayMode(j['scanPayCategoryMode']),
+      scanPayCategoryId: j['scanPayCategoryId'] as String?,
+      scanPayLastAccountId: j['scanPayLastAccountId'] as String?,
+      scanPayLastCategoryId: j['scanPayLastCategoryId'] as String?,
     );
   }
 }

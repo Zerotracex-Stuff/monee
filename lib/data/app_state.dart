@@ -29,6 +29,51 @@ const String kSavingsCategory = 'cat_savings';
 const String kDebtCategory = 'cat_debt';
 const String kBalanceCategory = 'cat_balance';
 
+/// Picks which available account Scan & pay should preselect.
+///
+/// * `ask`: nothing is preselected.
+/// * `fixed`: the configured account, falling back to the remembered one and
+///   then to the first available account when the configured one is gone.
+/// * `last`: the remembered account, falling back to the first available one.
+///
+/// Hidden and archived accounts are removed by [AppState.scanPayAccounts]
+/// before this runs, so stale ids never resolve.
+String? resolveScanPayAccountId({
+  required List<String> availableIds,
+  required String mode,
+  String? preferred,
+  String? remembered,
+}) {
+  if (availableIds.isEmpty) return null;
+  if (mode == kScanPayModeAsk) return null;
+  if (mode == kScanPayModeFixed && preferred != null && availableIds.contains(preferred)) {
+    return preferred;
+  }
+  if (remembered != null && availableIds.contains(remembered)) return remembered;
+  return availableIds.first;
+}
+
+/// Picks which available expense category Scan & pay should preselect.
+///
+/// Mirrors [resolveScanPayAccountId], but prefers [fallbackId] (usually
+/// Uncategorized) when there is nothing remembered yet.
+String? resolveScanPayCategoryId({
+  required List<String> availableIds,
+  required String mode,
+  String? preferred,
+  String? remembered,
+  String? fallbackId,
+}) {
+  if (availableIds.isEmpty) return null;
+  if (mode == kScanPayModeAsk) return null;
+  if (mode == kScanPayModeFixed && preferred != null && availableIds.contains(preferred)) {
+    return preferred;
+  }
+  if (remembered != null && availableIds.contains(remembered)) return remembered;
+  if (fallbackId != null && availableIds.contains(fallbackId)) return fallbackId;
+  return availableIds.first;
+}
+
 class AppState extends ChangeNotifier {
   final DatabaseService _db = DatabaseService();
   final Random _random = Random();
@@ -169,6 +214,62 @@ class AppState extends ChangeNotifier {
     Haptics.enabled = next.haptics;
     await _persistSettings();
     notifyListeners();
+  }
+
+  // ---------------------------------------------------------------------------
+  // Scan & pay
+  // ---------------------------------------------------------------------------
+
+  /// Non-archived, non-hidden accounts that can be picked for a UPI payment.
+  /// Hidden savings stay out even while revealed for the session.
+  List<Account> get scanPayAccounts => _allAccounts
+      .where((a) => !a.archived && !settings.hiddenAccountIds.contains(a.id))
+      .toList(growable: false);
+
+  /// Categories that make sense for a scan-and-pay expense.
+  List<Category> get scanPayCategories => categories
+      .where((c) => !c.isIncome && c.id != kTransferCategory && c.id != kBalanceCategory)
+      .toList(growable: false);
+
+  /// Account preselected in the payment sheet. Null when the person chose
+  /// "Ask every time" or no account exists yet.
+  String? scanPayDefaultAccountId() => resolveScanPayAccountId(
+        availableIds: scanPayAccounts.map((a) => a.id).toList(growable: false),
+        mode: settings.scanPayAccountMode,
+        preferred: settings.scanPayAccountId,
+        remembered: settings.scanPayLastAccountId,
+      );
+
+  /// Category preselected in the payment sheet. Null when the person chose
+  /// "Ask every time" or no category exists yet.
+  String? scanPayDefaultCategoryId() => resolveScanPayCategoryId(
+        availableIds: scanPayCategories.map((c) => c.id).toList(growable: false),
+        mode: settings.scanPayCategoryMode,
+        preferred: settings.scanPayCategoryId,
+        remembered: settings.scanPayLastCategoryId,
+        fallbackId: kFallbackExpenseCategory,
+      );
+
+  /// Remembers the account and category used for the latest confirmed UPI
+  /// payment so "Last used" defaults stay useful.
+  Future<void> rememberScanPayChoice(String accountId, String categoryId) async {
+    if (settings.scanPayLastAccountId == accountId &&
+        settings.scanPayLastCategoryId == categoryId) {
+      return;
+    }
+    await updateSettings(settings.copyWith(
+      scanPayLastAccountId: accountId,
+      scanPayLastCategoryId: categoryId,
+    ));
+  }
+
+  /// Clears the remembered account and category without changing the default
+  /// mode or fixed selections.
+  Future<void> resetScanPayRemembered() async {
+    await updateSettings(settings.copyWith(
+      scanPayLastAccountId: null,
+      scanPayLastCategoryId: null,
+    ));
   }
 
   // ---------------------------------------------------------------------------
