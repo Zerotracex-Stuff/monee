@@ -30,6 +30,7 @@ All builds and tests run in GitHub Actions — no local Flutter toolchain is req
 
 - `.github/workflows/ci.yml` runs `flutter analyze` and `flutter test` on pushes and pull requests to `main`.
 - `.github/workflows/release.yml` runs on `v*` tags (or manually with a version input), verifies, builds `app-release.apk`, renames it to `Monee-vX.Y.Z.apk` and publishes it to **GitHub Releases** (never as a workflow artifact).
+- `.github/workflows/site.yml` renders real screenshots from the app's own widgets (`tool/screenshots_test.dart`, with the bundled demo ledger and fonts) and deploys the landing page in `site/` to **GitHub Pages** at https://zerotracex-stuff.github.io/monee/.
 
 ```bash
 git tag v1.0.0

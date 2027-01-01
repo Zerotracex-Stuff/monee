@@ -19,7 +19,10 @@ import 'recede_route.dart';
 import 'ui.dart';
 
 class MoneeShell extends StatefulWidget {
-  const MoneeShell({super.key});
+  /// Tab shown first; defaults to Home. Used by marketing screenshots to
+  /// capture each tab without simulating dock taps.
+  final int initialIndex;
+  const MoneeShell({super.key, this.initialIndex = 0});
 
   @override
   State<MoneeShell> createState() => _MoneeShellState();
@@ -27,7 +30,7 @@ class MoneeShell extends StatefulWidget {
 
 class _MoneeShellState extends State<MoneeShell>
     with TickerProviderStateMixin, WidgetsBindingObserver {
-  int _index = 0;
+  late int _index = widget.initialIndex.clamp(0, _destinations.length - 1);
   DateTime? _pausedAt;
   QuickAction? _deferredAction;
   late final Future<void> Function(QuickAction action) _quickHandler = _handleQuickAction;
@@ -53,7 +56,7 @@ class _MoneeShellState extends State<MoneeShell>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    _pill = AnimationController.unbounded(vsync: this, value: 0);
+    _pill = AnimationController.unbounded(vsync: this, value: _index.toDouble());
     _tabController = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 220),
