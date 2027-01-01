@@ -99,7 +99,8 @@ Future<void> _swipeToPay(WidgetTester tester) async {
   final finder = find.byKey(const Key('scan-pay-swipe'));
   await tester.ensureVisible(finder);
   await tester.pumpAndSettle();
-  await tester.drag(finder, const Offset(420, 0));
+  final width = tester.getSize(finder).width;
+  await tester.drag(finder, Offset(width, 0));
   await tester.pumpAndSettle();
 }
 
