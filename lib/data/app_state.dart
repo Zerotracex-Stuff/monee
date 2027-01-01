@@ -20,6 +20,7 @@ import 'models.dart';
 import 'quick_actions.dart';
 import 'reminder_service.dart';
 import 'security_service.dart';
+import 'upi.dart';
 
 const String kPrefsKey = 'monee_settings';
 const String kFallbackExpenseCategory = 'cat_uncategorized';
@@ -28,6 +29,7 @@ const String kTransferCategory = 'cat_transfer';
 const String kSavingsCategory = 'cat_savings';
 const String kDebtCategory = 'cat_debt';
 const String kBalanceCategory = 'cat_balance';
+const String kPendingUpiKey = 'monee_pending_upi';
 
 /// Picks which available account Scan & pay should preselect.
 ///
@@ -62,12 +64,16 @@ String? resolveScanPayCategoryId({
   required String mode,
   String? preferred,
   String? remembered,
+  String? payeeRemembered,
   String? fallbackId,
 }) {
   if (availableIds.isEmpty) return null;
   if (mode == kScanPayModeAsk) return null;
   if (mode == kScanPayModeFixed && preferred != null && availableIds.contains(preferred)) {
     return preferred;
+  }
+  if (payeeRemembered != null && availableIds.contains(payeeRemembered)) {
+    return payeeRemembered;
   }
   if (remembered != null && availableIds.contains(remembered)) return remembered;
   if (fallbackId != null && availableIds.contains(fallbackId)) return fallbackId;
@@ -80,6 +86,7 @@ class AppState extends ChangeNotifier {
   SharedPreferences? _prefs;
 
   AppSettings settings = const AppSettings();
+  PendingUpiPayment? pendingUpiPayment;
   bool initialized = false;
   bool unlocked = false;
 
@@ -163,6 +170,16 @@ class AppState extends ChangeNotifier {
       settings = settings.copyWith(rates: Map<String, double>.from(kFallbackRates));
       await _persistSettings();
     }
+    final pendingRaw = _prefs!.getString(kPendingUpiKey);
+    if (pendingRaw != null) {
+      try {
+        pendingUpiPayment = PendingUpiPayment.fromJson(jsonDecode(pendingRaw));
+        if (pendingUpiPayment == null) await _prefs!.remove(kPendingUpiKey);
+      } catch (_) {
+        pendingUpiPayment = null;
+        await _prefs!.remove(kPendingUpiKey);
+      }
+    }
     Haptics.enabled = settings.haptics;
 
     await _db.open();
@@ -241,14 +258,32 @@ class AppState extends ChangeNotifier {
       );
 
   /// Category preselected in the payment sheet. Null when the person chose
-  /// "Ask every time" or no category exists yet.
-  String? scanPayDefaultCategoryId() => resolveScanPayCategoryId(
+  /// "Ask every time" or no category exists yet. When [payeeAddress] is given,
+  /// a category remembered for that UPI ID wins over the global last-used one.
+  String? scanPayDefaultCategoryId({String? payeeAddress}) => resolveScanPayCategoryId(
         availableIds: scanPayCategories.map((c) => c.id).toList(growable: false),
         mode: settings.scanPayCategoryMode,
         preferred: settings.scanPayCategoryId,
         remembered: settings.scanPayLastCategoryId,
+        payeeRemembered: scanPayRememberedCategoryId(payeeAddress),
         fallbackId: kFallbackExpenseCategory,
       );
+
+  /// Category last used for this UPI ID, if any.
+  String? scanPayRememberedCategoryId(String? payeeAddress) {
+    final key = upiMemoryKey(payeeAddress);
+    if (key.isEmpty) return null;
+    final id = settings.scanPayUpiCategories[key];
+    return id == null || id.isEmpty ? null : id;
+  }
+
+  /// Title last used for this UPI ID, if any.
+  String? scanPayRememberedTitle(String? payeeAddress) {
+    final key = upiMemoryKey(payeeAddress);
+    if (key.isEmpty) return null;
+    final title = settings.scanPayUpiTitles[key];
+    return title == null || title.trim().isEmpty ? null : title;
+  }
 
   /// Remembers the account and category used for the latest confirmed UPI
   /// payment so "Last used" defaults stay useful.
@@ -263,13 +298,51 @@ class AppState extends ChangeNotifier {
     ));
   }
 
-  /// Clears the remembered account and category without changing the default
-  /// mode or fixed selections.
+  /// Remembers the category and title used for a UPI ID so the next payment
+  /// to the same payee starts with them.
+  Future<void> rememberScanPayPayee({
+    required String payeeAddress,
+    required String categoryId,
+    required String title,
+  }) async {
+    final key = upiMemoryKey(payeeAddress);
+    final cleanTitle = title.trim();
+    if (key.isEmpty || cleanTitle.isEmpty) return;
+    final categories = Map<String, String>.from(settings.scanPayUpiCategories);
+    final titles = Map<String, String>.from(settings.scanPayUpiTitles);
+    if (categories[key] == categoryId && titles[key] == cleanTitle) return;
+    categories[key] = categoryId;
+    titles[key] = cleanTitle;
+    await updateSettings(settings.copyWith(
+      scanPayUpiCategories: categories,
+      scanPayUpiTitles: titles,
+    ));
+  }
+
+  /// Clears the remembered account, category and per-payee memory without
+  /// changing the default mode or fixed selections.
   Future<void> resetScanPayRemembered() async {
     await updateSettings(settings.copyWith(
       scanPayLastAccountId: null,
       scanPayLastCategoryId: null,
+      scanPayUpiCategories: const {},
+      scanPayUpiTitles: const {},
     ));
+  }
+
+  /// Saves a payment that was handed to a UPI app so the person can be asked
+  /// again after the app was closed before confirming.
+  Future<void> setPendingUpiPayment(PendingUpiPayment pending) async {
+    pendingUpiPayment = pending;
+    await _prefs?.setString(kPendingUpiKey, jsonEncode(pending.toJson()));
+    notifyListeners();
+  }
+
+  Future<void> clearPendingUpiPayment() async {
+    if (pendingUpiPayment == null) return;
+    pendingUpiPayment = null;
+    await _prefs?.remove(kPendingUpiKey);
+    notifyListeners();
   }
 
   // ---------------------------------------------------------------------------
@@ -1926,6 +1999,8 @@ class AppState extends ChangeNotifier {
 
   Future<void> _clearAllData({required bool keepSettings}) async {
     await _db.clearAll();
+    pendingUpiPayment = null;
+    await _prefs?.remove(kPendingUpiKey);
     _allAccounts = [];
     categories = [];
     _allTransactions = [];

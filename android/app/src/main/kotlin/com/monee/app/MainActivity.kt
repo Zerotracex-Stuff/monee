@@ -4,6 +4,7 @@ import android.Manifest
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.content.pm.ResolveInfo
 import android.hardware.biometrics.BiometricManager
 import android.hardware.biometrics.BiometricPrompt
 import android.net.Uri
@@ -191,9 +192,53 @@ class MainActivity : FlutterActivity() {
         }
     }
 
-    /** Opens Android's UPI app chooser for a validated `upi://pay` link. */
+    /** Apps that can open `upi://pay` links, one [ResolveInfo] per package. */
     @Suppress("DEPRECATION")
-    private fun openUpiPay(rawUri: String?, result: MethodChannel.Result) {
+    private fun queryUpiActivities(): List<ResolveInfo> {
+        val probes = listOf(
+            Intent(Intent.ACTION_VIEW, Uri.parse("upi://pay?pa=probe@upi")),
+            Intent(Intent.ACTION_VIEW, Uri.parse("upi://pay?pa=probe@upi")).apply {
+                addCategory(Intent.CATEGORY_BROWSABLE)
+            }
+        )
+        val byPackage = LinkedHashMap<String, ResolveInfo>()
+        for (probe in probes) {
+            val matches = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                packageManager.queryIntentActivities(
+                    probe,
+                    PackageManager.ResolveInfoFlags.of(PackageManager.MATCH_DEFAULT_ONLY.toLong())
+                )
+            } else {
+                packageManager.queryIntentActivities(probe, PackageManager.MATCH_DEFAULT_ONLY)
+            }
+            for (info in matches) {
+                val pkg = info.activityInfo?.packageName ?: continue
+                if (!byPackage.containsKey(pkg)) byPackage[pkg] = info
+            }
+        }
+        return byPackage.values.toList()
+    }
+
+    /** Installed UPI apps with display names, for Monee's default-app picker. */
+    private fun listUpiApps(): List<Map<String, String>> {
+        val apps = ArrayList<Map<String, String>>()
+        for (info in queryUpiActivities()) {
+            val pkg = info.activityInfo?.packageName ?: continue
+            if (pkg == packageName) continue
+            val label = try {
+                info.loadLabel(packageManager)?.toString()?.trim().orEmpty()
+            } catch (e: Exception) {
+                ""
+            }
+            apps.add(mapOf("package" to pkg, "label" to label.ifEmpty { pkg }))
+        }
+        apps.sortBy { it["label"]?.lowercase().orEmpty() }
+        return apps
+    }
+
+    /** Opens a preferred UPI app, or Android's UPI app chooser for a validated `upi://pay` link. */
+    @Suppress("DEPRECATION")
+    private fun openUpiPay(rawUri: String?, preferredPackage: String?, result: MethodChannel.Result) {
         if (rawUri.isNullOrBlank()) {
             result.success("invalid")
             return
@@ -210,6 +255,19 @@ class MainActivity : FlutterActivity() {
         ) {
             result.success("invalid")
             return
+        }
+        if (!preferredPackage.isNullOrBlank()) {
+            try {
+                startActivity(Intent(Intent.ACTION_VIEW, uri).setPackage(preferredPackage))
+                result.success("started")
+                return
+            } catch (e: ActivityNotFoundException) {
+                // The remembered app is gone or no longer handles UPI: fall back to the chooser.
+            } catch (e: SecurityException) {
+                // Same fallback when the preferred app cannot be launched from here.
+            } catch (e: Exception) {
+                // Same fallback for any other launch failure.
+            }
         }
         val intent = Intent(Intent.ACTION_VIEW, uri)
         try {
@@ -330,7 +388,8 @@ class MainActivity : FlutterActivity() {
         MethodChannel(messenger, "monee/upi")
             .setMethodCallHandler { call, result ->
                 when (call.method) {
-                    "openUpiPay" -> openUpiPay(call.argument<String>("uri"), result)
+                    "openUpiPay" -> openUpiPay(call.argument<String>("uri"), call.argument<String>("package"), result)
+                    "listUpiApps" -> result.success(listUpiApps())
                     "openAppSettings" -> {
                         try {
                             val intent = Intent(

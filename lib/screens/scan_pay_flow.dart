@@ -11,6 +11,8 @@ import '../widgets/recede_route.dart';
 import '../widgets/ui.dart';
 import 'scan_pay_screen.dart';
 
+const String _askUpiApp = '__ask__';
+
 /// Opens the QR scanner, lets the person confirm the payment and hands off to
 /// a UPI app. Returns the recorded expense, or null if nothing was saved.
 Future<Tx?> runScanPayFlow(BuildContext context) async {
@@ -48,7 +50,25 @@ class ScanPaySheet extends StatefulWidget {
   /// true when the person comes back to the confirmation step.
   final Future<bool> Function(String uri)? payHandler;
 
-  const ScanPaySheet({super.key, required this.request, this.payHandler});
+  /// Restores a pending payment after the app was closed: title, amount,
+  /// account and category are prefilled and the sheet opens on the
+  /// confirmation step.
+  final String? initialTitle;
+  final double? initialAmount;
+  final String? initialAccountId;
+  final String? initialCategoryId;
+  final bool pendingRecovery;
+
+  const ScanPaySheet({
+    super.key,
+    required this.request,
+    this.payHandler,
+    this.initialTitle,
+    this.initialAmount,
+    this.initialAccountId,
+    this.initialCategoryId,
+    this.pendingRecovery = false,
+  });
 
   @override
   State<ScanPaySheet> createState() => _ScanPaySheetState();
@@ -57,6 +77,7 @@ class ScanPaySheet extends StatefulWidget {
 class _ScanPaySheetState extends State<ScanPaySheet> with WidgetsBindingObserver {
   late final TextEditingController _titleController;
   final TextEditingController _amountController = TextEditingController();
+  final FocusNode _amountFocus = FocusNode();
 
   bool _initialized = false;
   String? _accountId;
@@ -72,11 +93,18 @@ class _ScanPaySheetState extends State<ScanPaySheet> with WidgetsBindingObserver
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _titleController = TextEditingController(
-      text: widget.request.suggestedTitle,
+      text: widget.initialTitle?.trim().isNotEmpty == true
+          ? widget.initialTitle!.trim()
+          : widget.request.suggestedTitle,
     );
     if (widget.request.hasFixedAmount) {
       _amountController.text = widget.request.amount!.toStringAsFixed(2);
+    } else if (widget.initialAmount != null &&
+        widget.initialAmount!.isFinite &&
+        widget.initialAmount! > 0) {
+      _amountController.text = widget.initialAmount!.toStringAsFixed(2);
     }
+    _confirming = widget.pendingRecovery;
   }
 
   @override
@@ -85,8 +113,32 @@ class _ScanPaySheetState extends State<ScanPaySheet> with WidgetsBindingObserver
     if (_initialized) return;
     _initialized = true;
     final state = context.read<AppState>();
-    _accountId = state.scanPayDefaultAccountId();
-    _categoryId = state.scanPayDefaultCategoryId();
+    final request = widget.request;
+    final initialTitle = widget.initialTitle?.trim() ?? '';
+    if (initialTitle.isEmpty) {
+      final rememberedTitle = state.scanPayRememberedTitle(request.payeeAddress)?.trim() ?? '';
+      if (rememberedTitle.isNotEmpty) _titleController.text = rememberedTitle;
+    }
+    final initialAccount = state.accountById(widget.initialAccountId);
+    if (initialAccount != null &&
+        state.scanPayAccounts.any((a) => a.id == initialAccount.id)) {
+      _accountId = initialAccount.id;
+    } else {
+      _accountId = state.scanPayDefaultAccountId();
+    }
+    final initialCategory = state.categoryById(widget.initialCategoryId);
+    if (initialCategory != null &&
+        state.scanPayCategories.any((c) => c.id == initialCategory.id)) {
+      _categoryId = initialCategory.id;
+    } else {
+      _categoryId = state.scanPayDefaultCategoryId(payeeAddress: request.payeeAddress);
+    }
+    if (!request.hasFixedAmount && !_confirming) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted || _confirming || _paying || _saving) return;
+        _amountFocus.requestFocus();
+      });
+    }
   }
 
   @override
@@ -94,6 +146,7 @@ class _ScanPaySheetState extends State<ScanPaySheet> with WidgetsBindingObserver
     WidgetsBinding.instance.removeObserver(this);
     _titleController.dispose();
     _amountController.dispose();
+    _amountFocus.dispose();
     super.dispose();
   }
 
@@ -167,6 +220,22 @@ class _ScanPaySheetState extends State<ScanPaySheet> with WidgetsBindingObserver
 
     FocusScope.of(context).unfocus();
 
+    // Remember the attempt before leaving Monee so closing the app while in
+    // the UPI app still brings the person back to this confirmation later.
+    try {
+      await state.setPendingUpiPayment(PendingUpiPayment(
+        rawQr: widget.request.raw,
+        amount: amount,
+        title: _effectiveTitle(),
+        accountId: account.id,
+        categoryId: category.id,
+        createdAt: DateTime.now(),
+      ));
+    } catch (_) {
+      // Recording the expense still works even if prefs are unavailable.
+    }
+    if (!mounted) return;
+
     if (widget.payHandler != null) {
       setState(() => _paying = true);
       bool returned = false;
@@ -175,12 +244,16 @@ class _ScanPaySheetState extends State<ScanPaySheet> with WidgetsBindingObserver
       } catch (_) {
         returned = false;
       }
-      if (!mounted) return;
       if (!returned) {
+        try {
+          await state.clearPendingUpiPayment();
+        } catch (_) {}
+        if (!mounted) return;
         setState(() => _paying = false);
         showMoneeSnack(context, 'Could not open a UPI app. Please try again.', error: true);
         return;
       }
+      if (!mounted) return;
       setState(() {
         _paying = false;
         _confirming = true;
@@ -193,9 +266,15 @@ class _ScanPaySheetState extends State<ScanPaySheet> with WidgetsBindingObserver
       _awaitingReturn = true;
       _leftForUpi = false;
     });
-    final outcome = await UpiLauncher.openUpiPay(uri);
-    if (!mounted) return;
+    final outcome = await UpiLauncher.openUpiPay(
+      uri,
+      packageName: state.settings.defaultUpiAppPackage,
+    );
     if (outcome != UpiLaunchOutcome.started) {
+      try {
+        await state.clearPendingUpiPayment();
+      } catch (_) {}
+      if (!mounted) return;
       setState(() {
         _paying = false;
         _awaitingReturn = false;
@@ -205,13 +284,19 @@ class _ScanPaySheetState extends State<ScanPaySheet> with WidgetsBindingObserver
       showMoneeSnack(context, upiLaunchErrorMessage(outcome), error: true);
       return;
     }
+    if (!mounted) return;
     // The payment sheet stays open underneath the UPI app. The lifecycle
     // observer above moves to the confirmation step when the person returns.
   }
 
-  void _decline() {
+  Future<void> _decline() async {
     if (_saving) return;
     Haptics.tap();
+    final state = context.read<AppState>();
+    try {
+      await state.clearPendingUpiPayment();
+    } catch (_) {}
+    if (!mounted) return;
     setState(() => _confirming = false);
   }
 
@@ -265,7 +350,15 @@ class _ScanPaySheetState extends State<ScanPaySheet> with WidgetsBindingObserver
       );
       await state.saveTransaction(tx);
       try {
+        await state.clearPendingUpiPayment();
+      } catch (_) {}
+      try {
         await state.rememberScanPayChoice(account.id, category.id);
+        await state.rememberScanPayPayee(
+          payeeAddress: widget.request.payeeAddress,
+          categoryId: category.id,
+          title: title,
+        );
       } catch (_) {
         // The payment is already recorded; failing to remember the default is
         // not worth interrupting the person for.
@@ -369,6 +462,91 @@ class _ScanPaySheetState extends State<ScanPaySheet> with WidgetsBindingObserver
     );
     if (picked == null || !mounted) return;
     setState(() => _categoryId = picked);
+  }
+
+  String _upiAppLabel(AppState state) {
+    final packageName = state.settings.defaultUpiAppPackage?.trim() ?? '';
+    if (packageName.isEmpty) return 'Ask every time';
+    final label = state.settings.defaultUpiAppLabel?.trim() ?? '';
+    return label.isEmpty ? packageName : label;
+  }
+
+  Future<void> _pickUpiApp() async {
+    if (_paying || _saving) return;
+    final state = context.read<AppState>();
+    final apps = await UpiLauncher.listUpiApps();
+    if (!mounted) return;
+    final current = state.settings.defaultUpiAppPackage;
+    final picked = await showGlassSheet<String>(
+      context,
+      (sheetContext) {
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const SheetHeader(
+              title: 'UPI app',
+              subtitle: 'Open a specific UPI app directly, or let Android show the chooser each time.',
+            ),
+            _PickerOption(
+              icon: Icons.apps_rounded,
+              color: MoneeColors.mintDeep,
+              title: 'Ask every time',
+              subtitle: 'Android shows installed UPI apps to choose from',
+              selected: current == null || current.isEmpty,
+              onTap: () => Navigator.of(sheetContext).pop(_askUpiApp),
+            ),
+            const SizedBox(height: 8),
+            if (apps.isEmpty)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 8),
+                child: Text(
+                  'No UPI apps found on this phone yet. Monee will use Android’s app chooser.',
+                  style: sheetContext.texts.bodySmall,
+                ),
+              )
+            else
+              for (final app in apps)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: _PickerOption(
+                    icon: Icons.account_balance_wallet_rounded,
+                    color: MoneeColors.indigo,
+                    title: app.label,
+                    subtitle: app.packageName,
+                    selected: current == app.packageName,
+                    onTap: () => Navigator.of(sheetContext).pop(app.packageName),
+                  ),
+                ),
+            const SizedBox(height: 4),
+            SoftButton(
+              label: 'Cancel',
+              onPressed: () => Navigator.of(sheetContext).pop(),
+            ),
+          ],
+        );
+      },
+    );
+    if (picked == null || !mounted) return;
+    final latest = state.settings;
+    if (picked == _askUpiApp) {
+      await state.updateSettings(latest.copyWith(
+        defaultUpiAppPackage: null,
+        defaultUpiAppLabel: null,
+      ));
+      return;
+    }
+    UpiAppInfo? chosen;
+    for (final app in apps) {
+      if (app.packageName == picked) {
+        chosen = app;
+        break;
+      }
+    }
+    if (chosen == null) return;
+    await state.updateSettings(latest.copyWith(
+      defaultUpiAppPackage: chosen.packageName,
+      defaultUpiAppLabel: chosen.label,
+    ));
   }
 
   @override
@@ -540,6 +718,7 @@ class _ScanPaySheetState extends State<ScanPaySheet> with WidgetsBindingObserver
                       child: TextField(
                         key: const Key('scan-pay-amount'),
                         controller: _amountController,
+                        focusNode: _amountFocus,
                         keyboardType: const TextInputType.numberWithOptions(decimal: true),
                         inputFormatters: [_TwoDecimalFormatter()],
                         cursorColor: MoneeColors.mint,
@@ -614,6 +793,16 @@ class _ScanPaySheetState extends State<ScanPaySheet> with WidgetsBindingObserver
           value: categoryValid ? category!.name : 'Choose category',
           selected: categoryValid,
           onTap: _pickCategory,
+        ),
+        const SizedBox(height: 10),
+        _ChoiceRow(
+          key: const Key('scan-pay-upi-app'),
+          icon: Icons.open_in_new_rounded,
+          iconColor: MoneeColors.mintDeep,
+          label: 'UPI app',
+          value: _upiAppLabel(state),
+          selected: (state.settings.defaultUpiAppPackage ?? '').trim().isNotEmpty,
+          onTap: _pickUpiApp,
         ),
         if (missingChoice)
           Padding(

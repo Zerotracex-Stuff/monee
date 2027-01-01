@@ -13,6 +13,32 @@ UpiLaunchOutcome parseUpiLaunchResult(String? value) {
   };
 }
 
+/// An installed Android app that can handle UPI payment links.
+class UpiAppInfo {
+  final String packageName;
+  final String label;
+
+  const UpiAppInfo({required this.packageName, required this.label});
+}
+
+/// Parses the native list of installed UPI apps, skipping malformed entries.
+List<UpiAppInfo> parseUpiAppList(dynamic raw) {
+  final apps = <UpiAppInfo>[];
+  if (raw is! List) return apps;
+  final seen = <String>{};
+  for (final item in raw) {
+    if (item is! Map) continue;
+    final packageName = item['package']?.toString().trim() ?? '';
+    if (packageName.isEmpty || !seen.add(packageName)) continue;
+    final rawLabel = item['label']?.toString().trim() ?? '';
+    apps.add(UpiAppInfo(
+      packageName: packageName,
+      label: rawLabel.isEmpty ? packageName : rawLabel,
+    ));
+  }
+  return apps;
+}
+
 /// Plain-language message for outcomes that prevent leaving Monee.
 String upiLaunchErrorMessage(UpiLaunchOutcome outcome) {
   return switch (outcome) {
@@ -29,14 +55,30 @@ String upiLaunchErrorMessage(UpiLaunchOutcome outcome) {
 class UpiLauncher {
   static const MethodChannel _channel = MethodChannel('monee/upi');
 
-  static Future<UpiLaunchOutcome> openUpiPay(String uri) async {
+  static Future<UpiLaunchOutcome> openUpiPay(String uri, {String? packageName}) async {
     try {
-      final result = await _channel.invokeMethod<String>('openUpiPay', {'uri': uri});
+      final result = await _channel.invokeMethod<String>('openUpiPay', {
+        'uri': uri,
+        if (packageName != null && packageName.trim().isNotEmpty) 'package': packageName.trim(),
+      });
       return parseUpiLaunchResult(result);
     } on PlatformException {
       return UpiLaunchOutcome.failed;
     } on MissingPluginException {
       return UpiLaunchOutcome.failed;
+    }
+  }
+
+  /// Lists installed apps that can open `upi://pay` links. Returns an empty
+  /// list outside Android or when no UPI app is visible.
+  static Future<List<UpiAppInfo>> listUpiApps() async {
+    try {
+      final result = await _channel.invokeMethod<dynamic>('listUpiApps');
+      return parseUpiAppList(result);
+    } on PlatformException {
+      return const [];
+    } on MissingPluginException {
+      return const [];
     }
   }
 

@@ -8,6 +8,7 @@ import '../data/currency.dart';
 import '../data/models.dart';
 import '../data/reminder_service.dart';
 import '../data/security_service.dart';
+import '../data/upi_launcher.dart';
 import '../theme/ambient_background.dart';
 import '../theme/app_theme.dart';
 import '../widgets/ui.dart';
@@ -493,6 +494,78 @@ class SettingsScreen extends StatelessWidget {
     }
   }
 
+  Future<void> _pickScanPayUpiApp(BuildContext context) async {
+    final state = context.read<AppState>();
+    final apps = await UpiLauncher.listUpiApps();
+    if (!context.mounted) return;
+    final current = state.settings.defaultUpiAppPackage?.trim() ?? '';
+    const askChoice = '__ask__';
+    final result = await showGlassSheet<String>(context, (sheetContext) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const SheetHeader(
+            title: 'Default UPI app',
+            subtitle: 'Open a specific UPI app directly, or let Android show the chooser each payment.',
+          ),
+          _ModeOption(
+            icon: Icons.apps_rounded,
+            title: 'Ask every time',
+            subtitle: 'Show Android’s UPI app chooser each time',
+            selected: current.isEmpty,
+            onTap: () => Navigator.of(sheetContext).pop(askChoice),
+          ),
+          const SizedBox(height: 8),
+          if (apps.isEmpty)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 8),
+              child: Text(
+                'No UPI apps found on this phone yet. Choose Ask every time to use Android’s app chooser.',
+                style: sheetContext.texts.bodySmall,
+              ),
+            )
+          else
+            for (final app in apps)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: _ModeOption(
+                  icon: Icons.account_balance_wallet_rounded,
+                  iconColor: MoneeColors.indigo,
+                  title: app.label,
+                  subtitle: 'Always use ${app.label}',
+                  selected: current == app.packageName,
+                  onTap: () => Navigator.of(sheetContext).pop(app.packageName),
+                ),
+              ),
+          const SizedBox(height: 8),
+          SoftButton(label: 'Cancel', onPressed: () => Navigator.of(sheetContext).pop()),
+          const SizedBox(height: 4),
+        ],
+      );
+    });
+    if (result == null || !context.mounted) return;
+    final latest = state.settings;
+    if (result == askChoice) {
+      await state.updateSettings(latest.copyWith(
+        defaultUpiAppPackage: null,
+        defaultUpiAppLabel: null,
+      ));
+      return;
+    }
+    UpiAppInfo? chosen;
+    for (final app in apps) {
+      if (app.packageName == result) {
+        chosen = app;
+        break;
+      }
+    }
+    if (chosen == null) return;
+    await state.updateSettings(latest.copyWith(
+      defaultUpiAppPackage: chosen.packageName,
+      defaultUpiAppLabel: chosen.label,
+    ));
+  }
+
   Future<void> _resetScanPayRemembered(BuildContext context) async {
     final state = context.read<AppState>();
     await state.resetScanPayRemembered();
@@ -836,16 +909,34 @@ class SettingsScreen extends StatelessWidget {
                 ),
                 Divider(height: 1, indent: 60, color: context.colors.outline.withValues(alpha: 0.18)),
                 SettingTile(
+                  icon: Icons.open_in_new_rounded,
+                  iconColor: MoneeColors.indigo,
+                  title: 'UPI app',
+                  subtitle: _scanPayUpiAppSummary(state),
+                  trailing: const Icon(Icons.chevron_right_rounded, size: 20),
+                  onTap: () => _pickScanPayUpiApp(context),
+                ),
+                Divider(height: 1, indent: 60, color: context.colors.outline.withValues(alpha: 0.18)),
+                SettingTile(
                   icon: Icons.restart_alt_rounded,
                   iconColor: MoneeColors.amber,
                   title: 'Reset remembered choices',
-                  subtitle: (s.scanPayLastAccountId == null && s.scanPayLastCategoryId == null)
+                  subtitle: (s.scanPayLastAccountId == null &&
+                          s.scanPayLastCategoryId == null &&
+                          s.scanPayUpiCategories.isEmpty &&
+                          s.scanPayUpiTitles.isEmpty)
                       ? 'Nothing remembered yet'
-                      : 'Forget the last used account and category',
-                  trailing: (s.scanPayLastAccountId == null && s.scanPayLastCategoryId == null)
+                      : 'Forget last used account, category and per-payee memory',
+                  trailing: (s.scanPayLastAccountId == null &&
+                          s.scanPayLastCategoryId == null &&
+                          s.scanPayUpiCategories.isEmpty &&
+                          s.scanPayUpiTitles.isEmpty)
                       ? null
                       : const Icon(Icons.chevron_right_rounded, size: 20),
-                  onTap: (s.scanPayLastAccountId == null && s.scanPayLastCategoryId == null)
+                  onTap: (s.scanPayLastAccountId == null &&
+                          s.scanPayLastCategoryId == null &&
+                          s.scanPayUpiCategories.isEmpty &&
+                          s.scanPayUpiTitles.isEmpty)
                       ? null
                       : () => _resetScanPayRemembered(context),
                 ),
@@ -1154,6 +1245,13 @@ String _scanPayCategorySummary(AppState state) {
       final remembered = state.categoryById(s.scanPayLastCategoryId);
       return remembered == null ? 'Last used' : 'Last used · ${remembered.name}';
   }
+}
+
+String _scanPayUpiAppSummary(AppState state) {
+  final packageName = state.settings.defaultUpiAppPackage?.trim() ?? '';
+  if (packageName.isEmpty) return 'Ask every time (system chooser)';
+  final label = state.settings.defaultUpiAppLabel?.trim() ?? '';
+  return 'Always use ${label.isEmpty ? packageName : label}';
 }
 
 class _ModeOption extends StatelessWidget {

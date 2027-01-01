@@ -94,6 +94,26 @@ List<String> _decodeList(dynamic value) {
 
 String _encodeList(List<String> list) => jsonEncode(list);
 
+Map<String, String> _decodeStringMap(dynamic value) {
+  final out = <String, String>{};
+  dynamic decoded = value;
+  if (value is String) {
+    if (value.isEmpty) return out;
+    try {
+      decoded = jsonDecode(value);
+    } catch (_) {
+      return out;
+    }
+  }
+  if (decoded is Map) {
+    decoded.forEach((key, val) {
+      final k = key.toString().trim();
+      if (k.isNotEmpty && val != null) out[k] = val.toString();
+    });
+  }
+  return out;
+}
+
 Map<String, double> _decodeDoubleMap(dynamic value) {
   final out = <String, double>{};
   if (value == null) return out;
@@ -829,6 +849,10 @@ class AppSettings {
   final String? scanPayCategoryId;
   final String? scanPayLastAccountId;
   final String? scanPayLastCategoryId;
+  final String? defaultUpiAppPackage;
+  final String? defaultUpiAppLabel;
+  final Map<String, String> scanPayUpiCategories;
+  final Map<String, String> scanPayUpiTitles;
 
   const AppSettings({
     this.themeMode = 'system',
@@ -876,6 +900,10 @@ class AppSettings {
     this.scanPayCategoryId,
     this.scanPayLastAccountId,
     this.scanPayLastCategoryId,
+    this.defaultUpiAppPackage,
+    this.defaultUpiAppLabel,
+    this.scanPayUpiCategories = const {},
+    this.scanPayUpiTitles = const {},
   });
 
   AppSettings copyWith({
@@ -914,6 +942,10 @@ class AppSettings {
     Object? scanPayCategoryId = kUnset,
     Object? scanPayLastAccountId = kUnset,
     Object? scanPayLastCategoryId = kUnset,
+    Object? defaultUpiAppPackage = kUnset,
+    Object? defaultUpiAppLabel = kUnset,
+    Map<String, String>? scanPayUpiCategories,
+    Map<String, String>? scanPayUpiTitles,
   }) =>
       AppSettings(
         themeMode: themeMode ?? this.themeMode,
@@ -951,6 +983,10 @@ class AppSettings {
         scanPayCategoryId: scanPayCategoryId == kUnset ? this.scanPayCategoryId : scanPayCategoryId as String?,
         scanPayLastAccountId: scanPayLastAccountId == kUnset ? this.scanPayLastAccountId : scanPayLastAccountId as String?,
         scanPayLastCategoryId: scanPayLastCategoryId == kUnset ? this.scanPayLastCategoryId : scanPayLastCategoryId as String?,
+        defaultUpiAppPackage: defaultUpiAppPackage == kUnset ? this.defaultUpiAppPackage : defaultUpiAppPackage as String?,
+        defaultUpiAppLabel: defaultUpiAppLabel == kUnset ? this.defaultUpiAppLabel : defaultUpiAppLabel as String?,
+        scanPayUpiCategories: scanPayUpiCategories ?? this.scanPayUpiCategories,
+        scanPayUpiTitles: scanPayUpiTitles ?? this.scanPayUpiTitles,
       );
 
   Map<String, dynamic> toJson() => {
@@ -989,6 +1025,10 @@ class AppSettings {
         'scanPayCategoryId': scanPayCategoryId,
         'scanPayLastAccountId': scanPayLastAccountId,
         'scanPayLastCategoryId': scanPayLastCategoryId,
+        'defaultUpiAppPackage': defaultUpiAppPackage,
+        'defaultUpiAppLabel': defaultUpiAppLabel,
+        'scanPayUpiCategories': scanPayUpiCategories,
+        'scanPayUpiTitles': scanPayUpiTitles,
       };
 
   factory AppSettings.fromJson(Map<String, dynamic> j) {
@@ -1056,6 +1096,10 @@ class AppSettings {
       scanPayCategoryId: j['scanPayCategoryId'] as String?,
       scanPayLastAccountId: j['scanPayLastAccountId'] as String?,
       scanPayLastCategoryId: j['scanPayLastCategoryId'] as String?,
+      defaultUpiAppPackage: j['defaultUpiAppPackage'] as String?,
+      defaultUpiAppLabel: j['defaultUpiAppLabel'] as String?,
+      scanPayUpiCategories: _decodeStringMap(j['scanPayUpiCategories']),
+      scanPayUpiTitles: _decodeStringMap(j['scanPayUpiTitles']),
     );
   }
 }
