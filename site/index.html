@@ -19,6 +19,10 @@
   <meta name="twitter:title" content="Monee — the ledger that stays on your phone">
   <meta name="twitter:description" content="Offline-first personal finance for Android: accounts, budgets, goals, bills and insights in one local ledger.">
   <meta name="twitter:image" content="https://zerotracex-stuff.github.io/monee/icon.png">
+  <meta property="og:video" content="https://zerotracex-stuff.github.io/monee/monee-walkthrough.mp4">
+  <meta property="og:video:type" content="video/mp4">
+  <meta property="og:video:width" content="720">
+  <meta property="og:video:height" content="1280">
   <link rel="icon" href="icon.png" type="image/png">
   <link rel="preload" href="fonts/Manrope.ttf" as="font" type="font/ttf" crossorigin>
   <link rel="preload" href="fonts/Sora.ttf" as="font" type="font/ttf" crossorigin>
@@ -45,6 +49,7 @@
       <symbol id="i-palette" viewBox="0 0 24 24"><path d="M12 3a9 9 0 0 0 0 18c1.7 0 2.5-1.2 2.5-2.5 0-1.4 1.1-2.5 2.5-2.5H19a2 2 0 0 0 2-2c0-6-4-11-9-11z"/><circle cx="7.5" cy="11.5" r="1"/><circle cx="10.5" cy="7.5" r="1"/><circle cx="15" cy="8" r="1"/></symbol>
       <symbol id="i-flag" viewBox="0 0 24 24"><path d="M6 21V4"/><path d="M6 5h11l-2 4 2 4H6"/></symbol>
       <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M4 20h16"/></symbol>
+      <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5l11 7-11 7z"/></symbol>
       <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M7 17 17 7M9 7h8v8"/></symbol>
       <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></symbol>
       <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
@@ -65,6 +70,7 @@
       </button>
       <nav class="site-nav" id="site-nav" aria-label="Primary">
         <a href="#screens">Screens</a>
+        <a href="#walkthrough">Walkthrough</a>
         <a href="#features">Features</a>
         <a href="#privacy">Privacy</a>
         <a href="#source">Open source</a>
@@ -85,9 +91,9 @@
               <svg class="icon" aria-hidden="true"><use href="#i-download"/></svg>
               Download APK
             </a>
-            <a class="btn btn-quiet btn-large" href="https://github.com/Zerotracex-Stuff/monee" rel="noopener">
-              View source
-              <svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg>
+            <a class="btn btn-quiet btn-large" href="#walkthrough">
+              <svg class="icon" aria-hidden="true"><use href="#i-play"/></svg>
+              Watch walkthrough
             </a>
           </div>
           <p class="hero-meta"><span data-release-version>v1.6.1</span> · Android · Free and open source (MIT)</p>
@@ -106,6 +112,31 @@
           <li><strong>Widget, shortcut &amp; share</strong><span>quick capture</span></li>
           <li><strong>Free &amp; open source</strong><span>MIT licensed</span></li>
         </ul>
+      </div>
+    </section>
+
+    <section class="section walkthrough" id="walkthrough" aria-labelledby="walkthrough-title">
+      <div class="wrap split walkthrough-grid">
+        <div class="walkthrough-copy">
+          <p class="kicker">Walkthrough</p>
+          <h2 id="walkthrough-title">See Monee in motion</h2>
+          <p class="body-lg">A one-minute tour of the ledger — from the first transaction to the month’s insights. Press play to watch how Monee handles real money moments.</p>
+          <ul class="ticks">
+            <li>Add an expense, snap a receipt and split a category</li>
+            <li>Check what is safe to spend and where the balance is heading</li>
+            <li>Follow budgets, goals and insights as the month fills in</li>
+          </ul>
+          <p class="walkthrough-note"><span data-release-version>v1.6.1</span> walkthrough · 1 min 6 s · portrait video with sound</p>
+        </div>
+        <figure class="spot-visual walkthrough-visual">
+          <div class="phone phone-video" data-parallax="0.12">
+            <video class="walkthrough-video" controls playsinline preload="metadata" poster="screenshots/home.png" width="720" height="1280" aria-label="Monee walkthrough video">
+              <source src="monee-walkthrough.mp4" type="video/mp4">
+              Your browser cannot play this video. <a href="monee-walkthrough.mp4">Download the walkthrough</a>.
+            </video>
+          </div>
+          <figcaption>Monee walkthrough · 1 min 6 s</figcaption>
+        </figure>
       </div>
     </section>
 
