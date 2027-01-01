@@ -71,13 +71,35 @@
         <receiver
             android:name=".MoneeWidgetProvider"
             android:exported="true"
-            android:label="Monee">
+            android:label="@string/widget_balance_label">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
             </intent-filter>
             <meta-data
                 android:name="android.appwidget.provider"
                 android:resource="@xml/monee_widget_info"/>
+        </receiver>
+        <receiver
+            android:name=".MoneeScanPayWidgetProvider"
+            android:exported="true"
+            android:label="@string/widget_scan_pay_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/monee_scan_pay_widget_info"/>
+        </receiver>
+        <receiver
+            android:name=".MoneeAccountsWidgetProvider"
+            android:exported="true"
+            android:label="@string/widget_accounts_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/monee_accounts_widget_info"/>
         </receiver>
     </application>
     <queries>

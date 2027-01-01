@@ -3,4 +3,19 @@
     <string name="app_name">Monee</string>
     <string name="shortcut_new_transaction">New transaction</string>
     <string name="shortcut_new_transaction_long">Add a transaction in Monee</string>
+    <string name="shortcut_scan_pay">Scan &amp; pay</string>
+    <string name="shortcut_scan_pay_long">Scan a UPI QR and pay</string>
+
+    <string name="widget_balance_label">Monee balance</string>
+    <string name="widget_scan_pay_label">Monee Scan &amp; pay</string>
+    <string name="widget_accounts_label">Monee accounts</string>
+    <string name="widget_add_description">Add transaction</string>
+    <string name="widget_scan_description">Scan &amp; pay</string>
+    <string name="widget_scan_pay_title">Scan &amp; pay</string>
+    <string name="widget_scan_pay_action">Scan a UPI QR</string>
+    <string name="widget_scan_pay_hint">Opens the scanner · pay in any UPI app</string>
+    <string name="widget_scan_pay_off">Turn on Scan &amp; pay in Monee</string>
+    <string name="widget_accounts_title">Accounts</string>
+    <string name="widget_accounts_empty">Open Monee to add an account</string>
+    <string name="widget_accounts_add">Add transaction</string>
 </resources>

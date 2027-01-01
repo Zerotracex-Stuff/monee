@@ -29,10 +29,10 @@ class MainActivity : FlutterActivity() {
 
     companion object {
         const val ACTION_QUICK_ADD = "com.monee.app.QUICK_ADD"
+        const val ACTION_SCAN_PAY = "com.monee.app.SCAN_PAY"
         private const val REQUEST_NOTIFICATIONS = 9001
         private const val QUICK_PREFS = "monee_quick"
         private const val SECURITY_PREFS = "monee_security"
-        private const val WIDGET_PREFS = "monee_widget"
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -67,6 +67,9 @@ class MainActivity : FlutterActivity() {
             }
             intent.action == ACTION_QUICK_ADD -> {
                 savePendingAction(mapOf("type" to "add", "ts" to System.currentTimeMillis()))
+            }
+            intent.action == ACTION_SCAN_PAY -> {
+                savePendingAction(mapOf("type" to "scan_pay", "ts" to System.currentTimeMillis()))
             }
         }
     }
@@ -415,12 +418,16 @@ class MainActivity : FlutterActivity() {
                         val label = call.argument<String>("label") ?: "Total balance"
                         val balance = call.argument<String>("balance") ?: "••••"
                         val subtitle = call.argument<String>("subtitle") ?: ""
-                        getSharedPreferences(WIDGET_PREFS, MODE_PRIVATE).edit()
+                        val scanPayEnabled = call.argument<Boolean>("scanPayEnabled") ?: true
+                        val accounts = call.argument<String>("accounts") ?: "[]"
+                        getSharedPreferences(MoneeWidgets.PREFS, MODE_PRIVATE).edit()
                             .putString("label", label)
                             .putString("balance", balance)
                             .putString("subtitle", subtitle)
+                            .putBoolean("scan_pay_enabled", scanPayEnabled)
+                            .putString("accounts", accounts)
                             .apply()
-                        MoneeWidgetProvider.updateAll(this)
+                        MoneeWidgets.updateAll(this)
                         result.success(null)
                     }
                     else -> result.notImplemented()

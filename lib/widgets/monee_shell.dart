@@ -12,6 +12,8 @@ import '../screens/budgets_tab.dart';
 import '../screens/home_tab.dart';
 import '../screens/insights_tab.dart';
 import '../screens/more_tab.dart';
+import '../screens/scan_pay_flow.dart';
+import '../screens/settings_screen.dart';
 import '../screens/transaction_editor.dart';
 import '../theme/ambient_background.dart';
 import '../theme/app_theme.dart';
@@ -136,6 +138,20 @@ class _MoneeShellState extends State<MoneeShell>
           builder: (_) => const TransactionEditorScreen(),
         ),
       );
+    } else if (action.type == 'scan_pay') {
+      if (!app.settings.scanPayEnabled) {
+        Haptics.error();
+        showMoneeSnack(context, 'Turn on Scan & pay in Settings to scan a UPI QR', error: true);
+        navigator.push(
+          RecedePageRoute<void>(
+            stack: true,
+            builder: (_) => const SettingsScreen(),
+          ),
+        );
+        return;
+      }
+      Haptics.medium();
+      runScanPayFlow(context);
     }
   }
 

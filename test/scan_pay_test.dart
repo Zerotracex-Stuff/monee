@@ -1,7 +1,10 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:monee/data/app_state.dart';
 import 'package:monee/data/models.dart';
+import 'package:monee/data/quick_actions.dart';
 import 'package:monee/data/upi.dart';
 import 'package:monee/data/upi_launcher.dart';
 import 'package:monee/screens/scan_pay_flow.dart';
@@ -61,6 +64,9 @@ class _TestScanPayState extends AppState {
 
   @override
   double accountBalance(String accountId) => accountId == _account.id ? balance : 0;
+
+  @override
+  double get homeTotalBalanceBase => balance;
 
   @override
   Category? categoryById(String? id) => id == _category.id ? _category : null;
@@ -691,6 +697,51 @@ void main() {
       expect(launchAttempts, 0);
       expect(state.saved, isNull);
       expect(find.text('Confirm payment'), findsOneWidget);
+    });
+  });
+
+  group('Home-screen widget payload', () {
+    test('includes balance, accounts and Scan & pay state', () {
+      final state = _TestScanPayState()
+        ..initialized = true
+        ..settings = const AppSettings(onboardingDone: true);
+
+      final payload = buildWidgetPayload(state);
+      expect(payload['label'], 'Total balance');
+      expect(payload['balance'], state.money(5000));
+      expect(payload['scanPayEnabled'], isTrue);
+      expect(payload['subtitle'], 'Tap to add a transaction');
+
+      final accounts = jsonDecode(payload['accounts']! as String) as List<dynamic>;
+      expect(accounts, hasLength(1));
+      final account = accounts.single as Map<String, dynamic>;
+      expect(account['name'], 'HDFC Savings');
+      expect(account['balance'], state.money(5000, currency: 'INR'));
+      expect(account['color'], 0xFF2EC4A0);
+    });
+
+    test('masks every amount when Hide amounts is on', () {
+      final state = _TestScanPayState()
+        ..initialized = true
+        ..settings = const AppSettings(onboardingDone: true, hideAmounts: true);
+
+      final payload = buildWidgetPayload(state);
+      expect(payload['balance'], '••••');
+      expect(payload['subtitle'], 'Tap to add a transaction');
+      final accounts = jsonDecode(payload['accounts']! as String) as List<dynamic>;
+      expect((accounts.single as Map<String, dynamic>)['balance'], '••••');
+    });
+
+    test('hides accounts before onboarding and reports when Scan & pay is off', () {
+      final state = _TestScanPayState()
+        ..initialized = true
+        ..settings = const AppSettings(scanPayEnabled: false);
+
+      final payload = buildWidgetPayload(state);
+      expect(payload['balance'], '••••');
+      expect(payload['subtitle'], 'Tap to open Monee');
+      expect(payload['scanPayEnabled'], isFalse);
+      expect(jsonDecode(payload['accounts']! as String), isEmpty);
     });
   });
 }

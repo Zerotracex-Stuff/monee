@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io' show Platform;
 
 import 'package:flutter/foundation.dart';
@@ -5,18 +6,57 @@ import 'package:flutter/services.dart';
 
 import 'app_state.dart';
 
-/// An action requested from outside the app: a launcher shortcut, the home
-/// screen widget, or a bank message shared into Monee.
+/// An action requested from outside the app: a launcher shortcut, a
+/// home-screen widget, or a bank message shared into Monee.
 class QuickAction {
-  /// 'add' for a blank new transaction, or 'shared' with [text].
+  /// 'add' for a blank new transaction, 'scan_pay' for the UPI QR scanner, or
+  /// 'shared' with [text].
   final String type;
   final String? text;
 
   const QuickAction(this.type, {this.text});
 }
 
+/// Builds the summary pushed to the native home-screen widgets: the balance
+/// widget, the Scan & pay shortcut widget and the accounts balance widget.
+///
+/// Hidden savings are left out entirely and every amount is masked when
+/// Hide amounts is on or onboarding is not finished yet.
+Map<String, Object> buildWidgetPayload(AppState state) {
+  final ready = state.settings.onboardingDone;
+  final hideAmounts = state.settings.hideAmounts;
+  final hide = hideAmounts || !ready;
+  final balance = hide ? '••••' : state.money(state.homeTotalBalanceBase);
+  final subtitle = !ready
+      ? 'Tap to open Monee'
+      : state.hasActiveBudgets
+          ? (hideAmounts
+              ? 'Tap to add a transaction'
+              : 'Safe to spend ${state.money(state.safeToSpendToday)} / day')
+          : 'Tap to add a transaction';
+  final accounts = ready
+      ? state.scanPayAccounts.take(4).map((account) {
+          final amount = state.accountBalance(account.id);
+          return <String, Object>{
+            'name': account.name,
+            'balance': hideAmounts
+                ? '••••'
+                : state.money(amount, currency: account.currency),
+            'color': account.color,
+          };
+        }).toList(growable: false)
+      : const <Map<String, Object>>[];
+  return {
+    'label': 'Total balance',
+    'balance': balance,
+    'subtitle': subtitle,
+    'scanPayEnabled': state.settings.scanPayEnabled,
+    'accounts': jsonEncode(accounts),
+  };
+}
+
 /// Bridges native quick-capture entry points (share sheet, launcher shortcuts,
-/// home-screen widget) into Flutter and keeps the widget summary up to date.
+/// home-screen widgets) into Flutter and keeps the widget summaries up to date.
 class QuickActions {
   QuickActions._();
   static final QuickActions instance = QuickActions._();
@@ -85,29 +125,19 @@ class QuickActions {
     }
   }
 
-  /// Pushes the balance summary to the Android home-screen widget.
+  /// Pushes the balance and account summaries to the Android home-screen
+  /// widgets (balance, Scan & pay and accounts).
   Future<void> updateWidget(AppState state) async {
     if (!_supported || !state.initialized) return;
     try {
-      final hide = state.settings.hideAmounts || !state.settings.onboardingDone;
-      final balance = hide ? '••••' : state.money(state.homeTotalBalanceBase);
-      final subtitle = !state.settings.onboardingDone
-          ? 'Tap to open Monee'
-          : state.hasActiveBudgets
-              ? (state.settings.hideAmounts
-                  ? 'Tap to add a transaction'
-                  : 'Safe to spend ${state.money(state.safeToSpendToday)} / day')
-              : 'Tap to add a transaction';
-      final payload = '$balance|$subtitle';
-      if (payload == _lastWidgetPayload) return;
-      _lastWidgetPayload = payload;
-      await _channel.invokeMethod('updateWidget', {
-        'label': 'Total balance',
-        'balance': balance,
-        'subtitle': subtitle,
-      });
+      final payload = buildWidgetPayload(state);
+      final encoded = jsonEncode(payload);
+      if (encoded == _lastWidgetPayload) return;
+      _lastWidgetPayload = encoded;
+      await _channel.invokeMethod('updateWidget', payload);
     } catch (_) {
-      // Widget updates are best-effort.
+      // Widget updates are best-effort; retry on the next ledger change.
+      _lastWidgetPayload = null;
     }
   }
 }

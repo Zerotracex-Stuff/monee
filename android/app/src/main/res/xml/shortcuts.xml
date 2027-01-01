@@ -2,6 +2,17 @@
 <shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
     <shortcut
         android:enabled="true"
+        android:icon="@drawable/ic_shortcut_scan"
+        android:shortcutId="scan_pay"
+        android:shortcutLongLabel="@string/shortcut_scan_pay_long"
+        android:shortcutShortLabel="@string/shortcut_scan_pay">
+        <intent
+            android:action="com.monee.app.SCAN_PAY"
+            android:targetClass="com.monee.app.MainActivity"
+            android:targetPackage="com.monee.app" />
+    </shortcut>
+    <shortcut
+        android:enabled="true"
         android:icon="@drawable/ic_shortcut_add"
         android:shortcutId="new_transaction"
         android:shortcutLongLabel="@string/shortcut_new_transaction_long"
