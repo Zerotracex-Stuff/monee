@@ -164,6 +164,7 @@ jobs:
             echo "Offline-first personal finance app built with Flutter."
             echo
             echo "### What's new"
+            echo "- **New wallet icon everywhere:** Monee has a fresh flat wallet mark on warm paper with a mint card and clasp. It updates the Android adaptive and legacy launcher icons (including themed monochrome icons), the notification icon, the home-screen widget, the launch splash and the in-app Monee mark on onboarding, lock, Settings and More."
             echo "- **Safe to spend follows each budget's period:** weekly budgets now use days left in the current week and bills due before the week ends; monthly, yearly, daily and custom budgets use their own periods too. Mixed periods add each budget's allowance, with a per-budget breakdown in the Cash flow sheet."
             echo "- **Exclude transactions from budgets:** turn on Exclude from budgets in the transaction editor to keep an entry out of budget spending, rollover and safe to spend while it still affects your balance, insights and forecast. Details shows an Excluded from budgets badge."
             echo "- **Account balances on Home:** a horizontally scrolling row of balance cards for each account now sits under Total balance. Each card shows the account icon, name, balance and currency (and respects Hide amounts); tap to open Accounts."

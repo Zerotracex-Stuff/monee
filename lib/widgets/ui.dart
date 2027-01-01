@@ -383,19 +383,20 @@ class MoneeLogo extends StatelessWidget {
       width: size,
       height: size,
       decoration: BoxDecoration(
-        color: context.colors.primary,
-        borderRadius: BorderRadius.circular(size * 0.28),
-      ),
-      alignment: Alignment.center,
-      child: Text(
-        'M',
-        style: TextStyle(
-          fontFamily: 'Sora',
-          fontWeight: FontWeight.w600,
-          fontSize: size * 0.46,
-          height: 1.05,
-          color: context.colors.onPrimary,
+        borderRadius: BorderRadius.circular(size * 0.24),
+        border: Border.all(
+          color: context.colors.outlineVariant.withValues(alpha: 0.7),
+          width: 1,
         ),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Image.asset(
+        'assets/icon/icon.png',
+        width: size,
+        height: size,
+        fit: BoxFit.cover,
+        filterQuality: FilterQuality.medium,
+        semanticLabel: 'Monee',
       ),
     );
   }
