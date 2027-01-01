@@ -68,7 +68,7 @@
         <a href="#features">Features</a>
         <a href="#privacy">Privacy</a>
         <a href="#source">Open source</a>
-        <a class="btn btn-small btn-primary" href="https://github.com/Zerotracex-Stuff/monee/releases/latest" data-apk-link>Download APK</a>
+        <a class="btn btn-small btn-primary" href="https://github.com/Zerotracex-Stuff/monee/releases/latest/download/Monee-latest.apk" data-apk-link>Download APK</a>
       </nav>
     </div>
   </header>
@@ -81,7 +81,7 @@
           <h1 id="hero-title">The ledger that stays on your phone.</h1>
           <p class="lede">Monee keeps accounts, budgets, goals, upcoming bills and insights in one quiet local ledger, with a PIN lock, biometric unlock and no sign-up.</p>
           <div class="actions">
-            <a class="btn btn-primary btn-large" href="https://github.com/Zerotracex-Stuff/monee/releases/latest" data-apk-link>
+            <a class="btn btn-primary btn-large" href="https://github.com/Zerotracex-Stuff/monee/releases/latest/download/Monee-latest.apk" data-apk-link>
               <svg class="icon" aria-hidden="true"><use href="#i-download"/></svg>
               Download APK
             </a>
@@ -93,7 +93,7 @@
           <p class="hero-meta"><span data-release-version>v1.6.1</span> · Android · Free and open source (MIT)</p>
         </div>
         <figure class="hero-visual">
-          <div class="phone phone-hero">
+          <div class="phone phone-hero" data-parallax="0.14">
             <img src="screenshots/home.png" width="780" height="1688" alt="Monee Home screen with the total balance card, account strip, safe to spend, budgets and recent transactions" fetchpriority="high" decoding="async">
           </div>
           <figcaption>Home — your balance, accounts, safe to spend, budgets and insights in one calm view.</figcaption>
@@ -273,7 +273,7 @@
     <section class="section spotlight" aria-labelledby="cashflow-title">
       <div class="wrap split">
         <figure class="spot-visual">
-          <div class="phone">
+          <div class="phone" data-parallax="0.22">
             <img src="screenshots/cash_flow.png" width="780" height="1688" decoding="async" alt="Monee Cash flow sheet showing the safe to spend allowance and a balance projection chart">
           </div>
         </figure>
@@ -295,190 +295,281 @@
         <header class="section-head">
           <p class="kicker">Features</p>
           <h2 id="features-title">Everything in the ledger</h2>
-          <p>Monee covers the whole month: accounts and transfers, budgets and forecasts, goals, recurring bills, automation, privacy and backups. Everything below is part of the app.</p>
+          <p>Monee covers the whole month: accounts and transfers, budgets and forecasts, goals, recurring bills, automation, privacy and backups. Scroll through each chapter — every screen sits beside the features it belongs to, drifting gently as you go.</p>
         </header>
 
-        <div class="feature-grid">
-          <article class="feature-card span-6">
-            <div class="feature-head">
-              <span class="icon-wrap"><svg class="icon" aria-hidden="true"><use href="#i-wallet"/></svg></span>
-              <h3>Accounts &amp; balance corrections</h3>
+        <div class="feature-chapters">
+          <article class="feature-chapter">
+            <div class="chapter-copy">
+              <p class="kicker">01 · Accounts &amp; spending</p>
+              <h3>Every account and every transaction, in one place</h3>
+              <p class="chapter-lead">Track cash, bank accounts, cards and wallets in 58 currencies against one base currency. Archive accounts without losing their history, then record anything from a coffee to a mortgage payment in a sheet built to be fast.</p>
+              <div class="chapter-group">
+                <h4><span class="icon-wrap"><svg class="icon" aria-hidden="true"><use href="#i-wallet"/></svg></span>Accounts &amp; balance corrections</h4>
+                <p>Update current balance to post one paid correction entry for the difference, keeping all history intact while corrections stay out of budgets and spending insights.</p>
+                <ul class="ticks">
+                  <li>Every account has an icon, colour, currency and starting balance</li>
+                  <li>Archive accounts without losing their transactions</li>
+                  <li>Corrections stay out of budgets and spending insights</li>
+                </ul>
+              </div>
+              <div class="chapter-group">
+                <h4><span class="icon-wrap"><svg class="icon" aria-hidden="true"><use href="#i-receipt"/></svg></span>Transactions &amp; quick entry</h4>
+                <p>Expenses, income, transfers, refunds, subscriptions, upcoming bills and recurring schedules share one sheet with split categories, notes and receipt photos.</p>
+                <ul class="ticks">
+                  <li>Bottom-anchored floating sheets with a drag handle and swipe-to-close</li>
+                  <li>Snap a receipt with the camera or pick one from the gallery, then open it with a shared-element transition into detail</li>
+                  <li>Exclude from budgets keeps an entry out of budget spending and safe to spend</li>
+                </ul>
+              </div>
             </div>
-            <p>Track cash, bank accounts, cards and wallets in 58 currencies against one base currency. Archive accounts without losing their history.</p>
-            <ul class="ticks">
-              <li>Update current balance to post one paid correction entry for the difference</li>
-              <li>Corrections stay out of budgets and spending insights</li>
-              <li>Every account has an icon, colour, currency and starting balance</li>
-            </ul>
+            <div class="chapter-visual">
+              <div class="chapter-panel" data-parallax="0.10" data-parallax-max="90" aria-hidden="true"></div>
+              <figure class="chapter-phone chapter-phone-back">
+                <div class="chapter-float" data-parallax="-0.32">
+                  <span class="phone"><img src="screenshots/editor.png" width="780" height="1688" decoding="async" alt="Monee transaction editor with the amount card, category strip and detail card"></span>
+                </div>
+              </figure>
+              <figure class="chapter-phone chapter-phone-front">
+                <div class="chapter-float" data-parallax="0.24">
+                  <span class="phone"><img src="screenshots/accounts.png" width="780" height="1688" decoding="async" alt="Monee Accounts screen showing cash, bank and card balances"></span>
+                </div>
+              </figure>
+            </div>
           </article>
 
-          <article class="feature-card span-6">
-            <div class="feature-head">
-              <span class="icon-wrap"><svg class="icon" aria-hidden="true"><use href="#i-receipt"/></svg></span>
-              <h3>Transactions &amp; quick entry</h3>
+          <article class="feature-chapter flip">
+            <div class="chapter-copy">
+              <p class="kicker">02 · Budgets &amp; safe to spend</p>
+              <h3>Budgets that keep pace with the month</h3>
+              <p class="chapter-lead">Each budget follows its own rhythm — daily, weekly, monthly, yearly or custom — with limits by category, pinning and rollover. Those same numbers power a daily allowance that tells you what is safe to spend today.</p>
+              <div class="chapter-group">
+                <h4><span class="icon-wrap"><svg class="icon" aria-hidden="true"><use href="#i-pie"/></svg></span>Budgets</h4>
+                <p>Daily, weekly, monthly, yearly or custom periods with limits by category, pinning and rollover when you want leftovers to carry.</p>
+                <ul class="ticks">
+                  <li>Category limits inside each budget</li>
+                  <li>Progress, threshold alerts and rollover</li>
+                  <li>Budget detail lists the matching transactions</li>
+                </ul>
+              </div>
+              <div class="chapter-group">
+                <h4><span class="icon-wrap"><svg class="icon" aria-hidden="true"><use href="#i-trend"/></svg></span>Safe to spend &amp; forecast</h4>
+                <p>A daily allowance card on Home that follows each budget’s own period, with a 30 or 60-day balance forecast one tap away.</p>
+                <ul class="ticks">
+                  <li>Mixed budget periods add their own allowances</li>
+                  <li>30 or 60 day forecast with the lowest projected point</li>
+                  <li>Unpaid bills only count inside their budget’s period</li>
+                </ul>
+              </div>
             </div>
-            <p>Expenses, income, transfers, refunds, subscriptions, upcoming bills and recurring schedules share one sheet with split categories, notes and receipt photos.</p>
-            <ul class="ticks">
-              <li>Bottom-anchored floating sheets with a drag handle and swipe-to-close</li>
-              <li>Exclude from budgets keeps an entry out of budget spending and safe to spend</li>
-              <li>Snap a receipt with the camera or pick a photo from your gallery, then open it with a shared-element transition into detail</li>
-            </ul>
+            <div class="chapter-visual">
+              <div class="chapter-panel" data-parallax="0.10" data-parallax-max="90" aria-hidden="true"></div>
+              <figure class="chapter-phone chapter-phone-back">
+                <div class="chapter-float" data-parallax="-0.32">
+                  <span class="phone"><img src="screenshots/cash_flow.png" width="780" height="1688" decoding="async" alt="Monee Cash flow sheet with the daily allowance breakdown and balance forecast chart"></span>
+                </div>
+              </figure>
+              <figure class="chapter-phone chapter-phone-front">
+                <div class="chapter-float" data-parallax="0.24">
+                  <span class="phone"><img src="screenshots/budgets.png" width="780" height="1688" decoding="async" alt="Monee Budgets screen with active budgets and progress rings"></span>
+                </div>
+              </figure>
+            </div>
           </article>
 
-          <article class="feature-card span-4">
-            <div class="feature-head">
-              <span class="icon-wrap"><svg class="icon" aria-hidden="true"><use href="#i-pie"/></svg></span>
-              <h3>Budgets</h3>
+          <article class="feature-chapter">
+            <div class="chapter-copy">
+              <p class="kicker">03 · Goals &amp; insights</p>
+              <h3>See where the money goes — and where it is headed</h3>
+              <p class="chapter-lead">Savings, lending and borrowing goals track progress from real ledger entries instead of a separate number, while insights turn those entries into charts, trends and a plain-language monthly summary.</p>
+              <div class="chapter-group">
+                <h4><span class="icon-wrap"><svg class="icon" aria-hidden="true"><use href="#i-target"/></svg></span>Goals</h4>
+                <p>Savings, lending and borrowing goals track progress from real ledger entries instead of a separate number.</p>
+                <ul class="ticks">
+                  <li>Contributions create actual transactions</li>
+                  <li>Target dates, notes, colours and pinning</li>
+                  <li>Add or withdraw entries from the goal detail</li>
+                </ul>
+              </div>
+              <div class="chapter-group">
+                <h4><span class="icon-wrap"><svg class="icon" aria-hidden="true"><use href="#i-chart"/></svg></span>Insights</h4>
+                <p>Clear charts built from your own numbers — spending, cash flow, trends and a heatmap at a glance.</p>
+                <ul class="ticks">
+                  <li>At-a-glance Insights widget on Home with income, spending, net, the monthly trend and top categories</li>
+                  <li>Spending donut, cash-flow bars, category trends and a spending heatmap</li>
+                  <li>Month-over-month comparisons</li>
+                </ul>
+              </div>
             </div>
-            <p>Daily, weekly, monthly, yearly or custom periods with limits by category, pinning and rollover when you want leftovers to carry.</p>
-            <ul class="ticks">
-              <li>Category limits inside each budget</li>
-              <li>Progress, threshold alerts and rollover</li>
-              <li>Budget detail lists matching transactions</li>
-            </ul>
+            <div class="chapter-visual">
+              <div class="chapter-panel" data-parallax="0.10" data-parallax-max="90" aria-hidden="true"></div>
+              <figure class="chapter-phone chapter-phone-back">
+                <div class="chapter-float" data-parallax="-0.32">
+                  <span class="phone"><img src="screenshots/insights.png" width="780" height="1688" decoding="async" alt="Monee Insights screen with spending charts, trends and comparisons"></span>
+                </div>
+              </figure>
+              <figure class="chapter-phone chapter-phone-front">
+                <div class="chapter-float" data-parallax="0.24">
+                  <span class="phone"><img src="screenshots/goals.png" width="780" height="1688" decoding="async" alt="Monee Goals screen with savings, lending and borrowing progress"></span>
+                </div>
+              </figure>
+            </div>
           </article>
 
-          <article class="feature-card span-4">
-            <div class="feature-head">
-              <span class="icon-wrap"><svg class="icon" aria-hidden="true"><use href="#i-trend"/></svg></span>
-              <h3>Safe to spend &amp; forecast</h3>
+          <article class="feature-chapter flip">
+            <div class="chapter-copy">
+              <p class="kicker">04 · Bills &amp; a Home you arrange</p>
+              <h3>Never miss a bill, shape Home around your routine</h3>
+              <p class="chapter-lead">Unpaid bills, subscriptions and recurring schedules can remind you when they are due and post themselves when they are. Then arrange Home so the numbers you check first are always in front.</p>
+              <div class="chapter-group">
+                <h4><span class="icon-wrap"><svg class="icon" aria-hidden="true"><use href="#i-bell"/></svg></span>Recurring bills &amp; reminders</h4>
+                <p>Unpaid bills, subscriptions and recurring schedules can remind you when they are due and post themselves when they are.</p>
+                <ul class="ticks">
+                  <li>Android notifications restored after reboot or app update</li>
+                  <li>Auto-post on open and resume, or one tap from Upcoming</li>
+                  <li>Reminders and auto-post can be turned off in Settings</li>
+                </ul>
+              </div>
+              <div class="chapter-group">
+                <h4><span class="icon-wrap"><svg class="icon" aria-hidden="true"><use href="#i-home"/></svg></span>Home you arrange</h4>
+                <p>A horizontal strip of account balances sits under Total balance, followed by the sections you choose to see.</p>
+                <ul class="ticks">
+                  <li>Reorder sections and hide any of the nine Home sections</li>
+                  <li>Choose which accounts count in Total balance and the strip</li>
+                  <li>The home-screen widget uses the same customized total</li>
+                </ul>
+              </div>
             </div>
-            <p>A daily allowance card on Home that follows each budget’s own period, with a 30 or 60-day balance forecast one tap away.</p>
-            <ul class="ticks">
-              <li>Mixed budget periods add their own allowances</li>
-              <li>30 or 60 day forecast with the lowest point</li>
-              <li>Unpaid bills only count inside their budget’s period</li>
-            </ul>
+            <div class="chapter-visual">
+              <div class="chapter-panel" data-parallax="0.10" data-parallax-max="90" aria-hidden="true"></div>
+              <figure class="chapter-phone chapter-phone-back">
+                <div class="chapter-float" data-parallax="-0.32">
+                  <span class="phone"><img src="screenshots/home_customize.png" width="780" height="1688" decoding="async" alt="Monee Customize Home screen for reordering and hiding sections"></span>
+                </div>
+              </figure>
+              <figure class="chapter-phone chapter-phone-front">
+                <div class="chapter-float" data-parallax="0.24">
+                  <span class="phone"><img src="screenshots/home_sections.png" width="780" height="1688" decoding="async" alt="Monee Home sections showing budgets, insights, goals and upcoming bills"></span>
+                </div>
+              </figure>
+            </div>
           </article>
 
-          <article class="feature-card span-4">
-            <div class="feature-head">
-              <span class="icon-wrap"><svg class="icon" aria-hidden="true"><use href="#i-target"/></svg></span>
-              <h3>Goals</h3>
+          <article class="feature-chapter">
+            <div class="chapter-copy">
+              <p class="kicker">05 · Quick capture &amp; automation</p>
+              <h3>Log it before you open the app</h3>
+              <p class="chapter-lead">Start a transaction from the widget, a launcher shortcut or a shared bank message, and let rules, templates and calculators handle the repetitive parts.</p>
+              <div class="chapter-group">
+                <h4><span class="icon-wrap"><svg class="icon" aria-hidden="true"><use href="#i-bolt"/></svg></span>Quick capture everywhere</h4>
+                <p>Start a transaction before you open the full app, then finish it in the floating editor.</p>
+                <ul class="ticks">
+                  <li>Home-screen widget with balance (masked when amounts are hidden) and a one-tap add button</li>
+                  <li>Long-press the Monee icon for the New transaction launcher shortcut</li>
+                  <li>Share a bank alert or payment SMS into Monee and the parser pre-fills the editor</li>
+                </ul>
+              </div>
+              <div class="chapter-group">
+                <h4><span class="icon-wrap"><svg class="icon" aria-hidden="true"><use href="#i-calc"/></svg></span>Automation &amp; money tools</h4>
+                <p>Rules and templates remove repetitive entry, and the calculators cover the common money questions.</p>
+                <ul class="ticks">
+                  <li>Smart title to category rules and one-tap templates</li>
+                  <li>Bank message parser with editable scanner templates</li>
+                  <li>Currency converter with live rate refresh, loan EMI, compound interest and bill splitter</li>
+                </ul>
+              </div>
             </div>
-            <p>Savings, lending and borrowing goals track progress from real ledger entries instead of a separate number.</p>
-            <ul class="ticks">
-              <li>Contributions create actual transactions</li>
-              <li>Target dates, notes, colours and pinning</li>
-              <li>Add or withdraw entries from the goal detail</li>
-            </ul>
+            <div class="chapter-visual">
+              <div class="chapter-panel" data-parallax="0.10" data-parallax-max="90" aria-hidden="true"></div>
+              <figure class="chapter-phone chapter-phone-back">
+                <div class="chapter-float" data-parallax="-0.32">
+                  <span class="phone"><img src="screenshots/tools.png" width="780" height="1688" decoding="async" alt="Monee Money tools with currency converter, loan EMI, compound interest and bill splitter"></span>
+                </div>
+              </figure>
+              <figure class="chapter-phone chapter-phone-front">
+                <div class="chapter-float" data-parallax="0.24">
+                  <span class="phone"><img src="screenshots/automation.png" width="780" height="1688" decoding="async" alt="Monee Automation screen with title rules, templates and bank message scanners"></span>
+                </div>
+              </figure>
+            </div>
           </article>
 
-          <article class="feature-card span-4">
-            <div class="feature-head">
-              <span class="icon-wrap"><svg class="icon" aria-hidden="true"><use href="#i-chart"/></svg></span>
-              <h3>Insights</h3>
+          <article class="feature-chapter flip">
+            <div class="chapter-copy">
+              <p class="kicker">06 · Privacy, data &amp; updates</p>
+              <h3>Locked down, backed up and easy to update</h3>
+              <p class="chapter-lead">Your ledger stays on your device, with PIN lock, biometrics and hidden savings when you need them. Back it up, move between phones and install updates without a store account.</p>
+              <div class="chapter-group">
+                <h4><span class="icon-wrap"><svg class="icon" aria-hidden="true"><use href="#i-lock"/></svg></span>Privacy &amp; security</h4>
+                <p>Everything stays on your device. Lock the app and keep sensitive numbers out of view.</p>
+                <ul class="ticks">
+                  <li>4-digit PIN with optional fingerprint or face unlock</li>
+                  <li>Hide in app switcher blurs recent-apps previews and blocks screenshots</li>
+                  <li>Hidden savings masks secret accounts everywhere, reveals them for the session after a PIN check and re-masks on lock or in the background</li>
+                </ul>
+              </div>
+              <div class="chapter-group">
+                <h4><span class="icon-wrap"><svg class="icon" aria-hidden="true"><use href="#i-db"/></svg></span>Backup, data &amp; updates</h4>
+                <p>Keep a copy, move between phones and update without a store account.</p>
+                <ul class="ticks">
+                  <li>JSON backup and restore, CSV export and import</li>
+                  <li>Upcoming and recurring timeline plus an activity log</li>
+                  <li>Built-in updates download the new version with progress and open Android’s installer</li>
+                </ul>
+              </div>
             </div>
-            <p>Clear charts built from your own numbers — spending, cash flow, trends and a heatmap at a glance.</p>
-            <ul class="ticks">
-              <li>At-a-glance Insights widget on Home with income, spending, net, the monthly trend and top categories</li>
-              <li>Spending donut, cash-flow bars, category trends and a spending heatmap</li>
-              <li>Month-over-month comparisons</li>
-            </ul>
+            <div class="chapter-visual">
+              <div class="chapter-panel" data-parallax="0.10" data-parallax-max="90" aria-hidden="true"></div>
+              <figure class="chapter-phone chapter-phone-back">
+                <div class="chapter-float" data-parallax="-0.32">
+                  <span class="phone"><img src="screenshots/data.png" width="780" height="1688" decoding="async" alt="Monee Backup and data screen with JSON backup, CSV export and timeline"></span>
+                </div>
+              </figure>
+              <figure class="chapter-phone chapter-phone-front">
+                <div class="chapter-float" data-parallax="0.24">
+                  <span class="phone"><img src="screenshots/lock.png" width="780" height="1688" decoding="async" alt="Monee lock screen with the wallet icon and PIN keypad"></span>
+                </div>
+              </figure>
+            </div>
           </article>
 
-          <article class="feature-card span-4">
-            <div class="feature-head">
-              <span class="icon-wrap"><svg class="icon" aria-hidden="true"><use href="#i-bell"/></svg></span>
-              <h3>Recurring bills &amp; reminders</h3>
+          <article class="feature-chapter">
+            <div class="chapter-copy">
+              <p class="kicker">07 · Design &amp; getting started</p>
+              <h3>Calm to look at, easy from the first minute</h3>
+              <p class="chapter-lead">Ink-on-paper surfaces with one mint accent, crisp Sora figures on Manrope text and a single deep-ink balance card. Start with a guided setup or explore a demo first.</p>
+              <div class="chapter-group">
+                <h4><span class="icon-wrap"><svg class="icon" aria-hidden="true"><use href="#i-palette"/></svg></span>Design &amp; performance</h4>
+                <p>Calm ink-on-paper surfaces with one mint accent, crisp Sora figures on Manrope text and a single deep-ink balance card.</p>
+                <ul class="ticks">
+                  <li>Light and dark themes with a soft ambient backdrop</li>
+                  <li>Frosted dock and sheets that keep the focus on your money</li>
+                  <li>Smooth scrolling, aligned figures and gentle haptics</li>
+                </ul>
+              </div>
+              <div class="chapter-group">
+                <h4><span class="icon-wrap"><svg class="icon" aria-hidden="true"><use href="#i-flag"/></svg></span>Onboarding &amp; demo mode</h4>
+                <p>First run collects your name, base currency and first account with its starting balance, or you can look around first.</p>
+                <ul class="ticks">
+                  <li>Three-page welcome, then guided setup</li>
+                  <li>Demo mode with three months of sample entries</li>
+                  <li>Floating Exit demo button clears the sample data and returns to onboarding</li>
+                </ul>
+              </div>
             </div>
-            <p>Unpaid bills, subscriptions and recurring schedules can remind you when they are due and post themselves when they are.</p>
-            <ul class="ticks">
-              <li>Android notifications restored after reboot or app update</li>
-              <li>Auto-post on open and resume, or one tap from Upcoming</li>
-              <li>Reminders and auto-post can be turned off in Settings</li>
-            </ul>
-          </article>
-
-          <article class="feature-card span-4">
-            <div class="feature-head">
-              <span class="icon-wrap"><svg class="icon" aria-hidden="true"><use href="#i-home"/></svg></span>
-              <h3>Home you arrange</h3>
+            <div class="chapter-visual">
+              <div class="chapter-panel" data-parallax="0.10" data-parallax-max="90" aria-hidden="true"></div>
+              <figure class="chapter-phone chapter-phone-back">
+                <div class="chapter-float" data-parallax="-0.32">
+                  <span class="phone"><img src="screenshots/onboarding.png" width="780" height="1688" decoding="async" alt="Monee onboarding welcome screen"></span>
+                </div>
+              </figure>
+              <figure class="chapter-phone chapter-phone-front">
+                <div class="chapter-float" data-parallax="0.24">
+                  <span class="phone"><img src="screenshots/home_dark.png" width="780" height="1688" decoding="async" alt="Monee Home screen in dark theme"></span>
+                </div>
+              </figure>
             </div>
-            <p>A horizontal strip of account balances sits under Total balance, followed by the sections you choose to see.</p>
-            <ul class="ticks">
-              <li>Reorder sections and hide any of the nine Home sections</li>
-              <li>Choose which accounts count in Total balance and the strip</li>
-              <li>The home-screen widget uses the same customized total</li>
-            </ul>
-          </article>
-
-          <article class="feature-card span-6">
-            <div class="feature-head">
-              <span class="icon-wrap"><svg class="icon" aria-hidden="true"><use href="#i-bolt"/></svg></span>
-              <h3>Quick capture everywhere</h3>
-            </div>
-            <p>Start a transaction before you open the full app, then finish it in the floating editor.</p>
-            <ul class="ticks">
-              <li>Home-screen widget with balance (masked when amounts are hidden) and a one-tap add button</li>
-              <li>Long-press the Monee icon for the New transaction launcher shortcut</li>
-              <li>Share a bank alert or payment SMS into Monee and the parser pre-fills the editor</li>
-            </ul>
-          </article>
-
-          <article class="feature-card span-6">
-            <div class="feature-head">
-              <span class="icon-wrap"><svg class="icon" aria-hidden="true"><use href="#i-calc"/></svg></span>
-              <h3>Automation &amp; money tools</h3>
-            </div>
-            <p>Rules and templates remove repetitive entry, and the calculators cover the common money questions.</p>
-            <ul class="ticks">
-              <li>Smart title to category rules and one-tap templates</li>
-              <li>Bank message parser with editable scanner templates</li>
-              <li>Currency converter with live rate refresh, loan EMI, compound interest and bill splitter</li>
-            </ul>
-          </article>
-
-          <article class="feature-card span-6">
-            <div class="feature-head">
-              <span class="icon-wrap"><svg class="icon" aria-hidden="true"><use href="#i-lock"/></svg></span>
-              <h3>Privacy &amp; security</h3>
-            </div>
-            <p>Everything stays on your device. Lock the app and keep sensitive numbers out of view.</p>
-            <ul class="ticks">
-              <li>4-digit PIN with optional fingerprint or face unlock</li>
-              <li>Hide in app switcher blurs recent-apps previews and blocks screenshots</li>
-              <li>Hidden savings masks secret accounts everywhere, reveals them for the session after a PIN check and re-masks on lock or in the background</li>
-            </ul>
-          </article>
-
-          <article class="feature-card span-6">
-            <div class="feature-head">
-              <span class="icon-wrap"><svg class="icon" aria-hidden="true"><use href="#i-db"/></svg></span>
-              <h3>Backup, data &amp; updates</h3>
-            </div>
-            <p>Keep a copy, move between phones and update without a store account.</p>
-            <ul class="ticks">
-              <li>JSON backup and restore, CSV export and import</li>
-              <li>Upcoming and recurring timeline plus an activity log</li>
-              <li>Built-in updates download the new version with progress and open Android’s installer</li>
-            </ul>
-          </article>
-
-          <article class="feature-card span-4">
-            <div class="feature-head">
-              <span class="icon-wrap"><svg class="icon" aria-hidden="true"><use href="#i-palette"/></svg></span>
-              <h3>Design &amp; performance</h3>
-            </div>
-            <p>Calm ink-on-paper surfaces with one mint accent, crisp Sora figures on Manrope text and a single deep-ink balance card.</p>
-            <ul class="ticks">
-              <li>Light and dark themes with a soft ambient backdrop</li>
-              <li>Frosted dock and sheets that keep the focus on your money</li>
-              <li>Smooth scrolling, aligned figures and gentle haptics</li>
-            </ul>
-          </article>
-
-          <article class="feature-card span-4">
-            <div class="feature-head">
-              <span class="icon-wrap"><svg class="icon" aria-hidden="true"><use href="#i-flag"/></svg></span>
-              <h3>Onboarding &amp; demo mode</h3>
-            </div>
-            <p>First run collects your name, base currency and first account with its starting balance, or you can look around first.</p>
-            <ul class="ticks">
-              <li>Three-page welcome, then guided setup</li>
-              <li>Demo mode with three months of sample entries</li>
-              <li>Floating Exit demo button clears the sample data and returns to onboarding</li>
-            </ul>
           </article>
         </div>
       </div>
@@ -498,7 +589,7 @@
           </ul>
         </div>
         <figure class="spot-visual spot-visual-dark">
-          <div class="phone">
+          <div class="phone" data-parallax="0.24">
             <img src="screenshots/lock.png" width="780" height="1688" decoding="async" alt="Monee lock screen with the wallet icon and a four-digit PIN keypad">
           </div>
         </figure>
@@ -533,12 +624,12 @@
     <section class="download" id="download" aria-labelledby="download-title">
       <div class="wrap">
         <div class="download-panel">
-          <img class="download-mark" src="icon.png" width="72" height="72" alt="">
+          <img class="download-mark" src="icon.png" width="72" height="72" alt="" data-parallax="0.10">
           <p class="kicker">Download</p>
           <h2 id="download-title">Install Monee on Android</h2>
           <p class="download-lede">Download Monee straight from GitHub Releases. No store account and no sign-up.</p>
           <div class="actions actions-center">
-            <a class="btn btn-primary btn-large" href="https://github.com/Zerotracex-Stuff/monee/releases/latest" data-apk-link data-apk-label>
+            <a class="btn btn-primary btn-large" href="https://github.com/Zerotracex-Stuff/monee/releases/latest/download/Monee-latest.apk" data-apk-link data-apk-label>
               <svg class="icon" aria-hidden="true"><use href="#i-download"/></svg>
               <span data-apk-filename>Download APK</span>
             </a>

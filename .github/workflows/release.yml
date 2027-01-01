@@ -143,10 +143,14 @@ jobs:
         run: |
           mkdir -p dist
           ASSET="dist/Monee-${TAG}.apk"
+          STABLE="dist/Monee-latest.apk"
           cp build/app/outputs/flutter-apk/app-release.apk "$ASSET"
-          ls -lh "$ASSET"
+          cp "$ASSET" "$STABLE"
+          ls -lh "$ASSET" "$STABLE"
           echo "path=$ASSET" >> "$GITHUB_OUTPUT"
           echo "name=Monee-${TAG}.apk" >> "$GITHUB_OUTPUT"
+          echo "stable_path=$STABLE" >> "$GITHUB_OUTPUT"
+          echo "stable_name=Monee-latest.apk" >> "$GITHUB_OUTPUT"
 
       - name: Publish GitHub Release with APK
         if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
@@ -156,6 +160,8 @@ jobs:
           TAG: ${{ steps.version.outputs.tag }}
           ASSET: ${{ steps.asset.outputs.path }}
           ASSET_NAME: ${{ steps.asset.outputs.name }}
+          STABLE: ${{ steps.asset.outputs.stable_path }}
+          STABLE_NAME: ${{ steps.asset.outputs.stable_name }}
         run: |
           NOTES_FILE="$(mktemp)"
           {
@@ -208,10 +214,10 @@ jobs:
             echo "> **One-time note:** builds up to v1.1.1 used a temporary CI debug key. If you have one of those installed, uninstall it once (make a JSON backup first) before installing this version; from here on updates install in place."
           } > "$NOTES_FILE"
           if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" "$ASSET#$ASSET_NAME" --clobber
+            gh release upload "$TAG" "$ASSET#$ASSET_NAME" "$STABLE#$STABLE_NAME" --clobber
             gh release edit "$TAG" --title "Monee $TAG" --notes-file "$NOTES_FILE"
           else
-            gh release create "$TAG" "$ASSET#$ASSET_NAME" \
+            gh release create "$TAG" "$ASSET#$ASSET_NAME" "$STABLE#$STABLE_NAME" \
               --title "Monee $TAG" \
               --notes-file "$NOTES_FILE" \
               --target "$GITHUB_SHA" \

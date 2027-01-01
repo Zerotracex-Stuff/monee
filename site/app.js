@@ -114,16 +114,25 @@
       el.textContent = tag || el.textContent;
     });
     var apk = null;
+    var stableApk = null;
     if (Array.isArray(data.assets)) {
-      apk = data.assets.find(function (a) { return /\.apk$/i.test(a.name || ''); }) || null;
+      var apks = data.assets.filter(function (a) { return /\.apk$/i.test(a.name || ''); });
+      stableApk = apks.find(function (a) { return a.name === 'Monee-latest.apk'; }) || null;
+      apk = apks.find(function (a) { return a.name !== 'Monee-latest.apk'; }) || apks[0] || null;
     }
-    if (apk && apk.browser_download_url) {
+    /* Every Download APK button goes straight to the asset file, never a release page. */
+    var directUrl = (stableApk && stableApk.browser_download_url) ||
+      (apk && apk.browser_download_url) || '';
+    if (directUrl) {
       document.querySelectorAll('[data-apk-link]').forEach(function (el) {
-        el.href = apk.browser_download_url;
+        el.href = directUrl;
       });
+    }
+    var namedApk = apk || stableApk;
+    if (namedApk) {
       document.querySelectorAll('[data-apk-filename]').forEach(function (el) {
-        var mb = apk.size ? ' · ' + (apk.size / (1024 * 1024)).toFixed(1) + ' MB' : '';
-        el.textContent = 'Download ' + apk.name + mb;
+        var mb = namedApk.size ? ' · ' + (namedApk.size / (1024 * 1024)).toFixed(1) + ' MB' : '';
+        el.textContent = 'Download ' + namedApk.name + mb;
       });
     }
     var meta = document.querySelector('[data-release-meta]');
@@ -140,6 +149,43 @@
   }
 
   releasePromise.then(applyRelease);
+
+  /* Scroll parallax: screens and panels drift as they pass through the viewport.
+     Content is fully visible without JavaScript; only transforms are added, and
+     nothing moves when the visitor prefers reduced motion. */
+  if (!reduceMotion && typeof window.requestAnimationFrame === 'function') {
+    var layers = Array.prototype.slice.call(document.querySelectorAll('[data-parallax]'));
+    if (layers.length) {
+      var parallaxTicking = false;
+      var updateParallax = function () {
+        parallaxTicking = false;
+        var vh = window.innerHeight || document.documentElement.clientHeight || 800;
+        for (var i = 0; i < layers.length; i++) {
+          var el = layers[i];
+          var rect = el.getBoundingClientRect();
+          if (rect.bottom < -vh * 0.6 || rect.top > vh * 1.6) continue;
+          var speed = parseFloat(el.getAttribute('data-parallax')) || 0;
+          var max = parseFloat(el.getAttribute('data-parallax-max')) || 140;
+          if ((window.innerWidth || 1200) < 700) max *= 0.65;
+          var span = vh / 2 + Math.min(rect.height, vh) / 2;
+          var progress = (rect.top + rect.height / 2 - vh / 2) / span;
+          if (progress < -1) progress = -1;
+          if (progress > 1) progress = 1;
+          var offset = -progress * speed * max;
+          el.style.transform = 'translate3d(0,' + offset.toFixed(2) + 'px,0)';
+        }
+      };
+      var requestParallax = function () {
+        if (parallaxTicking) return;
+        parallaxTicking = true;
+        window.requestAnimationFrame(updateParallax);
+      };
+      window.addEventListener('scroll', requestParallax, { passive: true });
+      window.addEventListener('resize', requestParallax);
+      window.addEventListener('load', requestParallax);
+      requestParallax();
+    }
+  }
 
   /* Smooth-scroll offset for the sticky header is handled by scroll-margin-top in CSS. */
 })();
