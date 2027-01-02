@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:share_plus/share_plus.dart';
@@ -50,11 +52,8 @@ Future<bool> shareMoneeApp(BuildContext context) async {
     }
     return true;
   } catch (_) {
-    try {
-      await Clipboard.setData(ClipboardData(text: text));
-    } catch (_) {
-      // Clipboard unavailable; nothing else to try.
-    }
+    // Clipboard is best-effort; never keep the user waiting on it.
+    unawaited(Clipboard.setData(ClipboardData(text: text)).catchError((_) {}));
     if (context.mounted) {
       showMoneeSnack(
         context,

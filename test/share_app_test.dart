@@ -117,6 +117,7 @@ void main() {
     await tester.tap(tile);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
+    await tester.pump(const Duration(milliseconds: 300));
 
     expect(
       find.textContaining("Couldn't open the share sheet"),
