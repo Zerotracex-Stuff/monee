@@ -1,6 +1,6 @@
 # Monee launch video — Scan & Pay script + production brief
 
-- **Product:** Monee v1.10.1 (build 22), Android UPI Scan & Pay + personal finance ledger
+- **Product:** Monee v1.10.2 (build 23), Android UPI Scan & Pay + personal finance ledger
 - **Format:** 9:16 vertical · 1080×1920 · 30 fps · 57 seconds
 - **Audio:** English voiceover + burned-in English captions + music/SFX
 - **Primary placement:** Shorts / Reels / TikTok
@@ -57,7 +57,7 @@ The VO is written for a warm, natural English voice at about 155–165 wpm. Read
 | 43.6–46.6 | “Budgets show what’s left, week or month.” | **Budgets that pace with the month.** |
 | 46.6–49.8 | “Insights show where it went and what changed.” | **Patterns behind your money.** |
 | 49.8–53.0 | “Balances and Scan and Pay, right on your home screen.” | **Widgets for balances and Scan & Pay.** |
-| 53.0–57.0 | “Monee. Free and open source on GitHub.” | **Monee.** *The ledger that stays on your phone.* · Free & open source · Android · v1.10.1 |
+| 53.0–57.0 | “Monee. Free and open source on GitHub.” | **Monee.** *The ledger that stays on your phone.* · Free & open source · Android · v1.10.2 |
 
 ### Copy rules
 - Keep captions to one or two lines, plain sentence case, no exclamation marks.
@@ -92,7 +92,7 @@ The VO is written for a warm, natural English voice at about 155–165 wpm. Read
   **Scan & Pay** (large)
   **Introducing Scan & Pay from Monee**
   *Scan. Pay. Logged.*
-- Small tag at bottom: `Android · v1.10.1`.
+- Small tag at bottom: `Android · v1.10.2`.
 
 **Voiceover:** “Introducing Scan and Pay, direct from Monee.”
 **Sound:** Icon landing tick/chime at 3.5; light whoosh as QR corners draw at 4.2; music warms up at 5.0.
@@ -271,7 +271,7 @@ This is the hero section. Slow down and let the sheet do the talking. All frames
 - Cut back to the code-built Android home screen with all three real Monee widgets in the post-payment state:
   - **3×2 balance widget** — dark `#16191C` card, `Total balance`, `$5,897.76`, `Safe to spend $… / day` (use the exact `buildWidgetPayload` subtitle; never guess it), small scan button and + button;
   - **4×3 accounts widget** — `Accounts`, rows `Cash −$164.27`, `Everyday Bank $6,472.56`, `Travel Card −€377.69` (or the exact payload values), colored dots, + button;
-  - **1×1 Scan & Pay widget** — dark rounded tile, mint icon square, `Scan & pay`.
+  - **1×1 Scan & Pay widget** — transparent root, mint rounded-square scan tile filled edge-to-edge by the dark scan glyph, with `Scan & pay` below the tile like a launcher icon label.
 - 50.7s: touch indicator taps the small **scan icon inside the balance widget**; a quick mint ripple confirms it also opens the scanner directly. Do not cut away to the scanner — the earlier beat already showed the destination. Hold on the trio.
 - Caption: **“Widgets for balances and Scan & Pay.”**
 - Tiny subline: *“1 × 1 Scan & Pay widget · 3 × 2 balance widget · accounts widget”* only if it fits cleanly; otherwise omit.
@@ -289,7 +289,7 @@ This is the hero section. Slow down and let the sheet do the talking. All frames
   - Monee app icon (`site/icon.png` / `assets/icon/icon.png`, unchanged);
   - Sora wordmark **“Monee”**;
   - tagline **“The ledger that stays on your phone.”**;
-  - small line **“Free & open source · Android · v1.10.1”**;
+  - small line **“Free & open source · Android · v1.10.2”**;
   - links: **`github.com/Zerotracex-Stuff/monee`** and **`zerotracex-stuff.github.io/monee`**;
   - optional small QR code to `https://zerotracex-stuff.github.io/monee/` on the right, generated deterministically.
 - Hold at least 2 full seconds after the last text lands (56.0–57.0). Fade to paper on the final 200ms or end cleanly on ink; no abrupt cut.
@@ -358,13 +358,12 @@ QA gate: extract a still at 16.2s, 17.8s, 21.5s and 26.8s and zoom to 200%; zero
 These are real Android widgets (`RemoteViews`), not Flutter. Generate the launcher scene from the actual XML/drawable values below; do not redesign them. Values shown on the widgets must come from `buildWidgetPayload(state)` — never hardcode a wrong subtitle or balance.
 
 ### 5.1 1×1 Monee Scan & pay widget
-Source: `android/app/src/main/res/layout/widget_scan_pay.xml`, `xml/monee_scan_pay_widget_info.xml`, `drawable/widget_bg.xml`, `drawable/widget_scan_bg.xml`, `values/strings.xml`.
+Source: `android/app/src/main/res/layout/widget_scan_pay.xml`, `xml/monee_scan_pay_widget_info.xml`, `drawable/widget_scan_bg.xml`, `drawable/ic_widget_scan_dark.xml`, `values/strings.xml`.
 
 - Size: **1×1 cell**, `minWidth/minHeight=40dp`, `targetCellWidth/Height=1`, `resizeMode=none`.
-- Background: `#16191C`, radius **22dp**.
-- Padding: **6dp**; centered vertical stack.
-- Mint icon tile: **28×28dp**, `#4FD8B8`, radius **14dp**, padding 6dp, icon `ic_widget_scan_dark`.
-- Label: **“Scan & pay”**, `#F5F3EE`, **10sp bold**, max 2 lines, centered, 4dp below icon.
+- Background: **transparent** — no dark outer card. Content is centered in a vertical stack with 4dp root padding.
+- Scan icon tile: **48×48dp**, `#4FD8B8`, radius **16dp**, no inner padding. The `ic_widget_scan_dark` glyph spans the full 24×24 viewport (`M2,8V2H8 … M2,12H22`, 2.4 stroke) so it fills the tile edge-to-edge.
+- Label: **“Scan & pay”**, `#F5F3EE`, **10sp bold**, max 1 line, centered, 5dp **below the icon tile** with a soft dark shadow so it stays readable over wallpapers. The name sits below the icon, never inside the icon tile.
 - Tap behavior to demonstrate: ripple/press → `MainActivity.ACTION_SCAN_PAY` → **scanner opens directly**.
 
 ### 5.2 3×2 Monee balance widget
@@ -435,7 +434,7 @@ Use this to verify the generated captures and captions.
 - Sections: `Cash flow`, `Where money went`; generate a second capture scrolled down to the donut if the script needs it.
 
 **Version / links**
-- `v1.10.1`; repo `github.com/Zerotracex-Stuff/monee`; site `zerotracex-stuff.github.io/monee`.
+- `v1.10.2`; repo `github.com/Zerotracex-Stuff/monee`; site `zerotracex-stuff.github.io/monee`.
 - Android only; free and open source (MIT).
 
 ---
@@ -516,7 +515,7 @@ Use this to verify the generated captures and captions.
 - [ ] The `₹` glyph renders correctly everywhere; zero tofu boxes at 200% zoom.
 - [ ] Expenses are red with minus signs; income is mint; unpaid entries are grey/amber, not red.
 - [ ] No clipped payee card, warning, footer, widget label or caption; captions stay inside the 90/200/320 safe zone.
-- [ ] The opening line matches the approved hook and the final line reads `Free & open source · Android · v1.10.1`.
+- [ ] The opening line matches the approved hook and the final line reads `Free & open source · Android · v1.10.2`.
 - [ ] No claims about bank confirmation, payment processing, PIN handling, iOS, Play Store, cloud sync, bank connection, AI, subscriptions, user counts or awards.
 - [ ] Audio: VO clear and natural, bed ducked, no clipping, integrated loudness ≈ −14 LUFS, true peak < −1 dBTP.
 - [ ] Final duration 57.0s (±0.5s), exact specs 1080×1920 / 30fps / H.264 / AAC; extract stills at every cut and review them; watch start to finish.

@@ -3,10 +3,9 @@
     android:id="@+id/widget_scan_pay_root"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@drawable/widget_bg"
     android:gravity="center"
     android:orientation="vertical"
-    android:padding="6dp">
+    android:padding="4dp">
 
     <LinearLayout
         android:id="@+id/widget_scan_pay_action"
@@ -16,20 +15,24 @@
         android:orientation="vertical">
 
         <ImageView
-            android:layout_width="28dp"
-            android:layout_height="28dp"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
             android:background="@drawable/widget_scan_bg"
             android:contentDescription="@string/widget_scan_description"
-            android:padding="6dp"
+            android:scaleType="fitCenter"
             android:src="@drawable/ic_widget_scan_dark" />
 
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginTop="4dp"
+            android:layout_marginTop="5dp"
+            android:ellipsize="end"
             android:gravity="center"
             android:includeFontPadding="false"
-            android:maxLines="2"
+            android:maxLines="1"
+            android:shadowColor="#B3000000"
+            android:shadowDy="1"
+            android:shadowRadius="4"
             android:text="@string/widget_scan_pay_title"
             android:textColor="#FFF5F3EE"
             android:textSize="10sp"

@@ -170,6 +170,7 @@ jobs:
             echo "Offline-first personal finance app built with Flutter."
             echo
             echo "### What's new"
+            echo "- **Scan & Pay widget redesign:** the 1 × 1 widget now shows a larger mint scan icon that fills its tile, with the \"Scan & pay\" name below it like a launcher label instead of inside the icon."
             echo "- **Refined Scan & pay sheet:** account pills are smaller, categories are compact chips, and the details fit on one screen without scrolling. The swipe-to-pay control now floats at the bottom in a rounded layered-glass capsule with ambient mint light and a glow that builds as you fill it."
             echo "- **Clearer Activity signs:** expenses now show a red minus (for example -₹450.00) and income a mint plus, so the two never look alike."
             echo "- **1 × 1 Scan & pay widget:** the direct Scan & pay home-screen widget is now a compact 1 × 1 shortcut instead of a wide tile."
