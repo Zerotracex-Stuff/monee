@@ -66,12 +66,14 @@ void main() {
       400,
       scrollable: find.byType(Scrollable).first,
     );
-    await tester.pumpAndSettle();
+    // The ambient background animates forever, so avoid pumpAndSettle here.
+    await tester.pump(const Duration(milliseconds: 300));
     expect(find.text('Share Monee'), findsOneWidget);
     expect(find.text('Tell friends about Monee and its website'), findsOneWidget);
 
     await tester.tap(tile);
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
 
     expect(shared, hasLength(1));
     expect(shared.single.text, _expectedMessage);
@@ -111,7 +113,7 @@ void main() {
       400,
       scrollable: find.byType(Scrollable).first,
     );
-    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 300));
     await tester.tap(tile);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
