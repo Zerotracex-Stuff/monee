@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../app_version.dart';
+import '../data/app_share.dart';
 import '../data/app_state.dart';
 import '../data/currency.dart';
 import '../data/models.dart';
@@ -1189,6 +1190,19 @@ class SettingsScreen extends StatelessWidget {
                   ],
                 ),
                 const SizedBox(height: 12),
+                SettingTile(
+                  key: const Key('setting-share-app'),
+                  icon: Icons.share_rounded,
+                  iconColor: MoneeColors.mintDeep,
+                  title: 'Share Monee',
+                  subtitle: 'Tell friends about Monee and its website',
+                  trailing: const Icon(Icons.chevron_right_rounded, size: 20),
+                  onTap: () {
+                    Haptics.tap();
+                    shareMoneeApp(context);
+                  },
+                ),
+                const SizedBox(height: 10),
                 SettingTile(
                   icon: Icons.system_update_rounded,
                   iconColor: context.colors.primary,

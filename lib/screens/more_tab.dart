@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../app_version.dart';
+import '../data/app_share.dart';
 import '../data/app_state.dart';
 import '../theme/app_theme.dart';
 import '../widgets/recede_route.dart';
@@ -242,6 +243,18 @@ class MoreTab extends StatelessWidget {
                 title: 'Dashboard sections',
                 subtitle: 'Choose which cards appear on your Home tab',
                 onTap: () => _open(context, const SettingsScreen()),
+              ),
+              Divider(height: 1, indent: 60, color: context.colors.outline.withValues(alpha: 0.18)),
+              SettingTile(
+                key: const Key('more-share-app'),
+                icon: Icons.share_rounded,
+                iconColor: MoneeColors.mintDeep,
+                title: 'Share Monee',
+                subtitle: 'Send a short story about Scan & Pay and our website',
+                onTap: () {
+                  Haptics.tap();
+                  shareMoneeApp(context);
+                },
               ),
               Divider(height: 1, indent: 60, color: context.colors.outline.withValues(alpha: 0.18)),
               SettingTile(

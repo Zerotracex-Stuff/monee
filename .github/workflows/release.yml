@@ -170,6 +170,7 @@ jobs:
             echo "Offline-first personal finance app built with Flutter."
             echo
             echo "### What's new"
+            echo "- **Share Monee:** Settings → About and More → App now have a **Share Monee** button that opens Android's share sheet with a short story about Monee — leading with Scan & Pay recording expenses for you — and a link to the website."
             echo "- **Inline Retry & Cancel for Scan & Pay:** when Scan & Pay auto-records a payment, its Activity row now shows inline **Retry** and **Cancel** buttons with a live countdown (60 seconds by default). Retry reopens the same UPI link in the same UPI app without adding another expense and restarts the timer; Cancel removes the expense and offers Undo. Choose how long the controls stay visible in Settings → Scan & pay → Retry & cancel window (15 seconds to 5 minutes, applied immediately)."
             echo "- **Pay anyway when the balance is short:** Scan & Pay still warns Not enough money and shows the shortfall, and the swipe-to-pay control turns red, but you can swipe through if you're in a hurry or haven't added recent income yet — the expense is recorded and the account balance goes negative."
             echo "- **Scan to Pay widget:** the 1 × 1 widget now uses the approved glass artwork — a mint 3D QR card, scan beam and pointer on a dark translucent tile — with the **Scan to Pay** name below the icon like a launcher label."
