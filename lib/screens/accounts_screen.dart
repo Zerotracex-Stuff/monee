@@ -255,24 +255,35 @@ class _AccountCard extends StatelessWidget {
             ),
           ),
           const SizedBox(width: 8),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              MoneyText(
-                balance,
-                currency: account.currency,
-                compact: true,
-                style: context.texts.titleMedium?.copyWith(
-                  fontFamily: 'Sora',
-                  color: balance < 0 ? MoneeColors.coral : context.colors.onSurface,
+          ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 150),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerRight,
+                  child: MoneyText(
+                    balance,
+                    currency: account.currency,
+                    compact: true,
+                    style: context.texts.titleMedium?.copyWith(
+                      fontFamily: 'Sora',
+                      color: balance < 0 ? MoneeColors.coral : context.colors.onSurface,
+                    ),
+                  ),
                 ),
-              ),
-              if (account.currency != base)
-                Text(
-                  '≈ ${state.compactMoney(state.toBase(balance, account.currency))}',
-                  style: context.texts.bodySmall?.copyWith(fontSize: 10.5),
-                ),
-            ],
+                if (account.currency != base)
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerRight,
+                    child: Text(
+                      '≈ ${state.money(state.toBase(balance, account.currency))}',
+                      style: context.texts.bodySmall?.copyWith(fontSize: 10.5),
+                    ),
+                  ),
+              ],
+            ),
           ),
           const SizedBox(width: 4),
           InkWell(

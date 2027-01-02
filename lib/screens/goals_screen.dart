@@ -111,7 +111,7 @@ class GoalsScreen extends StatelessWidget {
                         Text('Your goals', style: context.texts.titleMedium),
                         const SizedBox(height: 6),
                         Text(
-                          '${state.compactMoney(totalSaved)} put aside across ${active.length} goal${active.length == 1 ? '' : 's'}.',
+                          '${state.money(totalSaved)} put aside across ${active.length} goal${active.length == 1 ? '' : 's'}.',
                           style: context.texts.bodySmall,
                         ),
                         const SizedBox(height: 10),
@@ -119,8 +119,8 @@ class GoalsScreen extends StatelessWidget {
                           spacing: 6,
                           runSpacing: 6,
                           children: [
-                            TagBadge(label: '${state.compactMoney(totalTarget)} target', color: MoneeColors.indigo, icon: Icons.flag_rounded),
-                            TagBadge(label: '${state.compactMoney((totalTarget - totalSaved).clamp(0, double.infinity).toDouble())} to go', color: MoneeColors.amber, icon: Icons.timelapse_rounded),
+                            TagBadge(label: '${state.money(totalTarget)} target', color: MoneeColors.indigo, icon: Icons.flag_rounded),
+                            TagBadge(label: '${state.money((totalTarget - totalSaved).clamp(0, double.infinity).toDouble())} to go', color: MoneeColors.amber, icon: Icons.timelapse_rounded),
                           ],
                         ),
                       ],
@@ -482,7 +482,18 @@ class GoalDetailScreen extends StatelessWidget {
                         ),
                       ),
                       const SizedBox(height: 2),
-                      Text('of ${state.compactMoney(g.target)}', style: context.texts.bodySmall),
+                      SizedBox(
+                        width: 118,
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text(
+                            'of ${state.money(g.target)}',
+                            maxLines: 1,
+                            softWrap: false,
+                            style: context.texts.bodySmall,
+                          ),
+                        ),
+                      ),
                     ],
                   ),
                 ),
@@ -528,11 +539,22 @@ class GoalDetailScreen extends StatelessWidget {
                         style: context.texts.bodySmall?.copyWith(fontSize: 11.5),
                       ),
                     ),
-                    if (monthlyNeeded != null && monthlyNeeded > 0 && saved < g.target)
-                      Text(
-                        '${state.compactMoney(monthlyNeeded)}/mo needed',
-                        style: context.texts.bodySmall?.copyWith(fontSize: 11.5, fontWeight: FontWeight.w800, color: context.colors.onSurface),
+                    if (monthlyNeeded != null && monthlyNeeded > 0 && saved < g.target) ...[
+                      const SizedBox(width: 8),
+                      ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 150),
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: Alignment.centerRight,
+                          child: Text(
+                            '${state.money(monthlyNeeded)}/mo needed',
+                            maxLines: 1,
+                            softWrap: false,
+                            style: context.texts.bodySmall?.copyWith(fontSize: 11.5, fontWeight: FontWeight.w800, color: context.colors.onSurface),
+                          ),
+                        ),
                       ),
+                    ],
                   ],
                 ),
                 if (g.note.trim().isNotEmpty) ...[

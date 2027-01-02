@@ -471,13 +471,24 @@ class HomeTab extends StatelessWidget {
                           Row(
                             children: [
                               Expanded(
-                                child: MoneyText(
-                                  spent,
-                                  compact: true,
-                                  style: context.texts.labelMedium?.copyWith(color: context.colors.onSurface),
+                                child: FittedBox(
+                                  fit: BoxFit.scaleDown,
+                                  alignment: Alignment.centerLeft,
+                                  child: MoneyText(
+                                    spent,
+                                    compact: true,
+                                    style: context.texts.labelMedium?.copyWith(color: context.colors.onSurface),
+                                  ),
                                 ),
                               ),
-                              Text('of ${state.compactMoney(budget.amount)}', style: context.texts.bodySmall),
+                              const SizedBox(width: 6),
+                              Expanded(
+                                child: FittedBox(
+                                  fit: BoxFit.scaleDown,
+                                  alignment: Alignment.centerRight,
+                                  child: Text('of ${state.money(budget.amount)}', style: context.texts.bodySmall),
+                                ),
+                              ),
                             ],
                           ),
                           const SizedBox(height: 2),
@@ -693,11 +704,15 @@ class HomeTab extends StatelessWidget {
                             style: context.texts.labelMedium?.copyWith(color: context.colors.onSurface),
                           ),
                           const SizedBox(height: 2),
-                          Text(
-                            '${(progress * 100).round()}% of ${state.compactMoney(goal.target)}',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: context.texts.bodySmall?.copyWith(fontSize: 11.5),
+                          FittedBox(
+                            fit: BoxFit.scaleDown,
+                            alignment: Alignment.centerLeft,
+                            child: Text(
+                              '${(progress * 100).round()}% of ${state.money(goal.target)}',
+                              maxLines: 1,
+                              softWrap: false,
+                              style: context.texts.bodySmall?.copyWith(fontSize: 11.5),
+                            ),
                           ),
                         ],
                       ),

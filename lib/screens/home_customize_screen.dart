@@ -280,7 +280,7 @@ class HomeCustomizeScreen extends StatelessWidget {
                     for (var i = 0; i < eligible.length; i++) ...[
                       _AccountChoiceRow(
                         account: eligible[i],
-                        balanceText: state.compactMoney(
+                        balanceText: state.money(
                           state.accountBalance(eligible[i].id),
                           currency: eligible[i].currency,
                         ),
@@ -435,11 +435,15 @@ class _AccountChoiceRow extends StatelessWidget {
                   style: context.texts.titleSmall?.copyWith(fontSize: 13.5),
                 ),
                 const SizedBox(height: 1),
-                Text(
-                  '${account.currency} · $balanceText',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: context.texts.bodySmall?.copyWith(fontSize: 11),
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    '${account.currency} · $balanceText',
+                    maxLines: 1,
+                    softWrap: false,
+                    style: context.texts.bodySmall?.copyWith(fontSize: 11),
+                  ),
                 ),
               ],
             ),

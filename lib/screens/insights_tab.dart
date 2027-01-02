@@ -421,10 +421,16 @@ class _InsightsTabState extends State<InsightsTab> {
                               style: context.texts.bodySmall?.copyWith(fontSize: 12),
                             ),
                             const SizedBox(width: 10),
-                            MoneyText(
-                              sortedCategories[i].value,
-                              compact: true,
-                              style: context.texts.titleSmall?.copyWith(fontWeight: FontWeight.w800),
+                            Flexible(
+                              child: FittedBox(
+                                fit: BoxFit.scaleDown,
+                                alignment: Alignment.centerRight,
+                                child: MoneyText(
+                                  sortedCategories[i].value,
+                                  compact: true,
+                                  style: context.texts.titleSmall?.copyWith(fontWeight: FontWeight.w800),
+                                ),
+                              ),
                             ),
                           ],
                         ),
@@ -625,12 +631,19 @@ class _InsightsTabState extends State<InsightsTab> {
                             ),
                           ),
                           const SizedBox(width: 12),
-                          Column(
-                            crossAxisAlignment: CrossAxisAlignment.end,
-                            children: [
-                              MoneyText(balance, currency: account.currency, compact: true, style: context.texts.titleSmall?.copyWith(fontFamily: 'Sora')),
-                              Text('${(share * 100).round()}% of total', style: context.texts.bodySmall?.copyWith(fontSize: 10.5)),
-                            ],
+                          ConstrainedBox(
+                            constraints: const BoxConstraints(maxWidth: 140),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.end,
+                              children: [
+                                FittedBox(
+                                  fit: BoxFit.scaleDown,
+                                  alignment: Alignment.centerRight,
+                                  child: MoneyText(balance, currency: account.currency, compact: true, style: context.texts.titleSmall?.copyWith(fontFamily: 'Sora')),
+                                ),
+                                Text('${(share * 100).round()}% of total', style: context.texts.bodySmall?.copyWith(fontSize: 10.5)),
+                              ],
+                            ),
                           ),
                         ],
                       ),

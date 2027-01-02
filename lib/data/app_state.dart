@@ -519,17 +519,12 @@ class AppState extends ChangeNotifier {
   // formatters are built once per pattern/currency and reused.
   static final Map<String, DateFormat> _dateFormats = {};
   static final Map<String, NumberFormat> _moneyFormats = {};
-  static final Map<String, NumberFormat> _compactFormats = {};
 
   static DateFormat _date(String pattern) =>
       _dateFormats.putIfAbsent(pattern, () => DateFormat(pattern));
 
   static NumberFormat _money(String code, int digits) => _moneyFormats.putIfAbsent('$code|$digits', () {
         return NumberFormat.currency(symbol: currencySymbol(code), decimalDigits: digits);
-      });
-
-  static NumberFormat _compact(String code) => _compactFormats.putIfAbsent(code, () {
-        return NumberFormat.compactCurrency(symbol: currencySymbol(code), decimalDigits: 1);
       });
 
   String formatDate(DateTime date) => _date(settings.dateFormat).format(date);
@@ -562,10 +557,10 @@ class AppState extends ChangeNotifier {
     return text;
   }
 
+  /// Totals, balances and summaries are always shown in full with decimals —
+  /// never abbreviated as K / L / M — so the exact amount is easy to read.
   String compactMoney(double amount, {String? currency}) {
-    if (settings.hideAmounts) return '••••';
-    final code = currency ?? settings.baseCurrency;
-    return _compact(code).format(amount);
+    return money(amount, currency: currency);
   }
 
   double rateOf(String code) => settings.rates[code] ?? kFallbackRates[code] ?? 1.0;

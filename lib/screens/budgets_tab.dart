@@ -400,20 +400,29 @@ class _BudgetCard extends StatelessWidget {
                   ),
                 ),
               ),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-                decoration: BoxDecoration(
-                  color: (over ? MoneeColors.coral : (near ? MoneeColors.amber : MoneeColors.mintDeep)).withValues(alpha: 0.14),
-                  borderRadius: BorderRadius.circular(Radii.pill),
-                ),
-                child: Text(
-                  over
-                      ? '${state.compactMoney(-remaining)} over'
-                      : '${state.compactMoney(remaining)} left',
-                  style: context.texts.labelSmall?.copyWith(
-                    fontSize: 10.5,
-                    color: over ? MoneeColors.coral : (near ? MoneeColors.amber : MoneeColors.mintDeep),
-                    fontWeight: FontWeight.w800,
+              const SizedBox(width: 8),
+              Flexible(
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: (over ? MoneeColors.coral : (near ? MoneeColors.amber : MoneeColors.mintDeep)).withValues(alpha: 0.14),
+                    borderRadius: BorderRadius.circular(Radii.pill),
+                  ),
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerRight,
+                    child: Text(
+                      over
+                          ? '${state.money(-remaining)} over'
+                          : '${state.money(remaining)} left',
+                      maxLines: 1,
+                      softWrap: false,
+                      style: context.texts.labelSmall?.copyWith(
+                        fontSize: 10.5,
+                        color: over ? MoneeColors.coral : (near ? MoneeColors.amber : MoneeColors.mintDeep),
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
                   ),
                 ),
               ),
