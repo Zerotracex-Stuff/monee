@@ -171,17 +171,9 @@ class _ScanPaySheetState extends State<ScanPaySheet> {
       showMoneeSnack(context, 'Choose a category for this payment', error: true);
       return;
     }
-    final balance = state.accountBalance(account.id);
-    final remaining = balance - _ledgerAmount(state, amount, account);
-    if (remaining < 0) {
-      Haptics.error();
-      showMoneeSnack(
-        context,
-        'Not enough money in ${account.name} — short by ${state.money(-remaining, currency: account.currency)}',
-        error: true,
-      );
-      return;
-    }
+    // A short balance is only an advisory warning: the user may be in a hurry
+    // or have income not entered yet, so the payment is still allowed and the
+    // account balance simply goes negative.
 
     final String uri;
     try {
@@ -540,7 +532,7 @@ class _ScanPaySheetState extends State<ScanPaySheet> {
         : null;
     final remaining = balance != null && ledgerAmount != null ? balance - ledgerAmount : null;
     final insufficient = remaining != null && remaining < 0;
-    final canPay = !_paying && !_saving && amount != null && account != null && categoryValid && !insufficient;
+    final canPay = !_paying && !_saving && amount != null && account != null && categoryValid;
     final missingChoice = account == null || !categoryValid;
     final bottomInset = MediaQuery.paddingOf(context).bottom;
 
@@ -928,11 +920,12 @@ class _ScanPaySheetState extends State<ScanPaySheet> {
               _SwipeToPay(
                 key: const Key('scan-pay-swipe'),
                 label: insufficient
-                    ? 'Not enough money to pay'
+                    ? 'Swipe to pay ${formatInr(amount!)} anyway'
                     : amount != null
                         ? 'Swipe to pay ${formatInr(amount)}'
                         : 'Swipe to pay',
                 loadingLabel: 'Opening UPI app…',
+                danger: insufficient,
                 enabled: canPay,
                 loading: _paying || _saving,
                 onConfirmed: _pay,
@@ -1249,7 +1242,7 @@ class _BalancePreview extends StatelessWidget {
             padding: const EdgeInsets.only(left: 22),
             child: Text(
               insufficient
-                  ? 'Short by ${state.money(-remaining, currency: currency)}. Pick another account or add funds first.'
+                  ? 'Short by ${state.money(-remaining, currency: currency)} — you can still pay; the balance will go negative.'
                   : '${state.money(balance, currency: currency)} available now in $accountName',
               key: insufficient ? const Key('scan-pay-shortfall') : null,
               maxLines: 2,
@@ -1272,6 +1265,10 @@ class _SwipeToPay extends StatefulWidget {
   final String loadingLabel;
   final bool enabled;
   final bool loading;
+
+  /// Switches the mint accents to red: shown when the account is short and the
+  /// payment is only allowed as an advisory warning.
+  final bool danger;
   final VoidCallback onConfirmed;
 
   const _SwipeToPay({
@@ -1280,6 +1277,7 @@ class _SwipeToPay extends StatefulWidget {
     required this.loadingLabel,
     required this.enabled,
     required this.loading,
+    this.danger = false,
     required this.onConfirmed,
   });
 
@@ -1343,6 +1341,9 @@ class _SwipeToPayState extends State<_SwipeToPay> {
     final glowStrength = (widget.enabled || widget.loading) ? 1.0 : 0.2;
     final trackRadius = BorderRadius.circular(29);
     final shellRadius = BorderRadius.circular(34);
+    final accent = widget.danger ? MoneeColors.coral : MoneeColors.mint;
+    final labelColor =
+        widget.danger ? const Color(0xFFFF9A90) : MoneeColors.heroInkText;
 
     return AnimatedOpacity(
       duration: const Duration(milliseconds: 180),
@@ -1365,7 +1366,7 @@ class _SwipeToPayState extends State<_SwipeToPay> {
                 offset: const Offset(0, 10),
               ),
               BoxShadow(
-                color: MoneeColors.mint.withValues(alpha: (0.12 + 0.30 * glow) * glowStrength),
+                color: accent.withValues(alpha: (0.12 + 0.30 * glow) * glowStrength),
                 blurRadius: 22 + 18 * glow,
                 spreadRadius: 1 + 3 * glow,
                 offset: const Offset(0, 3),
@@ -1437,13 +1438,13 @@ class _SwipeToPayState extends State<_SwipeToPay> {
                                     begin: Alignment.centerLeft,
                                     end: Alignment.centerRight,
                                     colors: [
-                                      MoneeColors.mint.withValues(alpha: 0.14 + 0.10 * glow),
-                                      MoneeColors.mint.withValues(alpha: 0.24 + 0.28 * glow),
+                                      accent.withValues(alpha: 0.14 + 0.10 * glow),
+                                      accent.withValues(alpha: 0.24 + 0.28 * glow),
                                     ],
                                   ),
                                   boxShadow: [
                                     BoxShadow(
-                                      color: MoneeColors.mint.withValues(alpha: 0.18 * glow),
+                                      color: accent.withValues(alpha: 0.18 * glow),
                                       blurRadius: 18,
                                       spreadRadius: 1,
                                     ),
@@ -1478,7 +1479,7 @@ class _SwipeToPayState extends State<_SwipeToPay> {
                                 overflow: TextOverflow.ellipsis,
                                 textAlign: TextAlign.center,
                                 style: context.texts.labelLarge?.copyWith(
-                                  color: MoneeColors.heroInkText,
+                                  color: labelColor,
                                   fontWeight: FontWeight.w700,
                                   fontSize: 13,
                                   letterSpacing: -0.1,
@@ -1493,15 +1494,16 @@ class _SwipeToPayState extends State<_SwipeToPay> {
                               width: thumb,
                               height: thumb,
                               child: Container(
+                                key: const Key('scan-pay-swipe-thumb'),
                                 decoration: BoxDecoration(
                                   shape: BoxShape.circle,
-                                  color: MoneeColors.mint,
+                                  color: accent,
                                   border: Border.all(
                                     color: Colors.white.withValues(alpha: 0.52),
                                   ),
                                   boxShadow: [
                                     BoxShadow(
-                                      color: MoneeColors.mint.withValues(alpha: 0.32 + 0.38 * glow),
+                                      color: accent.withValues(alpha: 0.32 + 0.38 * glow),
                                       blurRadius: 12 + 12 * glow,
                                       spreadRadius: 0.5,
                                     ),

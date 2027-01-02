@@ -501,6 +501,8 @@ void main() {
       expect(find.byKey(const Key('scan-pay-remaining')), findsOneWidget);
       expect(find.text(state.money(4550, currency: 'INR')), findsOneWidget);
       expect(find.text('Swipe to pay ₹450.00'), findsOneWidget);
+      final fundedThumb = tester.widget<Container>(find.byKey(const Key('scan-pay-swipe-thumb')));
+      expect((fundedThumb.decoration as BoxDecoration).color, MoneeColors.mint);
       expect(state.saved, isNull);
 
       await _swipeToPay(tester);
@@ -692,7 +694,7 @@ void main() {
       expect(find.text('Confirm payment'), findsOneWidget);
     });
 
-    testWidgets('shows the remaining balance and blocks swiping when funds are short', (tester) async {
+    testWidgets('warns in red when funds are short but still lets the user swipe to pay', (tester) async {
       final state = _TestScanPayState()..balance = 100;
       final request = parseUpiQr('upi://pay?pa=chaiwala@okaxis&pn=Chai%20Wala&am=450&cu=INR')!;
       var launchAttempts = 0;
@@ -732,13 +734,19 @@ void main() {
       expect(find.byKey(const Key('scan-pay-category-strip')), findsOneWidget);
       expect(find.text('Not enough money in HDFC Savings'), findsOneWidget);
       expect(find.byKey(const Key('scan-pay-shortfall')), findsOneWidget);
-      expect(find.textContaining('Short by'), findsOneWidget);
-      expect(find.text('Not enough money to pay'), findsOneWidget);
+      expect(find.textContaining('Short by ₹350.00'), findsOneWidget);
+      expect(find.textContaining('you can still pay'), findsOneWidget);
+      expect(find.text('Swipe to pay ₹450.00 anyway'), findsOneWidget);
+      final shortThumb = tester.widget<Container>(find.byKey(const Key('scan-pay-swipe-thumb')));
+      expect((shortThumb.decoration as BoxDecoration).color, MoneeColors.coral);
 
+      // The shortfall is a warning, not a block: the user can still pay.
       await _swipeToPay(tester);
-      expect(launchAttempts, 0);
-      expect(state.saved, isNull);
-      expect(find.text('Confirm payment'), findsOneWidget);
+      expect(launchAttempts, 1);
+      expect(state.saved, isNotNull);
+      expect(state.saved!.amount, -450.0);
+      expect(find.text('Confirm payment'), findsNothing);
+      expect(find.text('Not enough money in HDFC Savings'), findsNothing);
     });
   });
 
