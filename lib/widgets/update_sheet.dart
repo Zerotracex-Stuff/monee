@@ -3,18 +3,67 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 
 import '../app_version.dart';
+import '../data/app_state.dart';
 import '../data/update_service.dart';
 import '../theme/app_theme.dart';
 import 'ui.dart';
 
-/// Opens the in-app update sheet: checks GitHub Releases, shows release notes
+/// Test hook replacing the live GitHub check used by the automatic prompt.
+Future<AppUpdate?> Function()? autoUpdateChecker;
+
+/// Quiet delay after a cold open before the automatic update check runs.
+Duration autoUpdatePromptDelay = const Duration(milliseconds: 1500);
+
+/// Opens the manual update sheet: checks GitHub Releases, shows release notes
 /// and downloads + launches the APK installer when a newer version exists.
 Future<void> showUpdateSheet(BuildContext context) {
   return showGlassSheet<void>(context, (_) => const _UpdateSheet());
 }
 
+/// Opens the already-fetched update sheet shown on app open. Closing it in any
+/// way (Later, back or swipe down) snoozes this version for 24 hours.
+Future<void> showAvailableUpdateSheet(
+  BuildContext context,
+  AppState app,
+  AppUpdate update,
+) async {
+  await showGlassSheet<void>(
+    context,
+    (_) => _UpdateSheet(initialUpdate: update, auto: true),
+  );
+  if (!context.mounted) return;
+  await app.updateSettings(app.settings.copyWith(
+    updateSkippedVersion: update.version,
+    updateSkippedAt: DateTime.now().toUtc().toIso8601String(),
+  ));
+}
+
+/// Silently checks for a newer release and opens the dismissible update sheet
+/// when one is available and not snoozed. Network failures stay silent.
+Future<bool> maybeAutoPromptForUpdate(BuildContext context, AppState app) async {
+  if (app.settings.demoMode || !app.unlocked) return false;
+  AppUpdate? update;
+  try {
+    final checker = autoUpdateChecker;
+    update = await (checker ?? () => UpdateService().checkForUpdate())();
+  } catch (_) {
+    return false;
+  }
+  if (update == null) return false;
+  if (!isNewerVersion(update.version, kAppVersion)) return false;
+  if (isUpdateSnoozed(app.settings, update.version)) return false;
+  if (!context.mounted || !app.unlocked) return false;
+  await showAvailableUpdateSheet(context, app, update);
+  return true;
+}
+
 class _UpdateSheet extends StatefulWidget {
-  const _UpdateSheet();
+  final AppUpdate? initialUpdate;
+
+  /// True for the dismissible prompt shown automatically on app open.
+  final bool auto;
+
+  const _UpdateSheet({this.initialUpdate, this.auto = false});
 
   @override
   State<_UpdateSheet> createState() => _UpdateSheetState();
@@ -36,7 +85,13 @@ class _UpdateSheetState extends State<_UpdateSheet> {
   @override
   void initState() {
     super.initState();
-    _check();
+    final initial = widget.initialUpdate;
+    if (widget.auto && initial != null) {
+      _checking = false;
+      _update = initial;
+    } else {
+      _check();
+    }
   }
 
   Future<void> _check() async {
@@ -175,15 +230,19 @@ class _UpdateSheetState extends State<_UpdateSheet> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         SheetHeader(
-          title: 'Updates',
-          subtitle: 'Monee $kAppVersion · build $kAppBuild',
-          trailing: GlassIconButton(
-            icon: Icons.refresh_rounded,
-            size: 40,
-            iconSize: 18,
-            tooltip: 'Check again',
-            onTap: _checking || _downloading || _installing ? null : _check,
-          ),
+          title: widget.auto ? 'Update available' : 'Updates',
+          subtitle: widget.auto
+              ? 'Monee $kAppVersion → v${widget.initialUpdate?.version ?? _update?.version ?? ''}'
+              : 'Monee $kAppVersion · build $kAppBuild',
+          trailing: widget.auto
+              ? null
+              : GlassIconButton(
+                  icon: Icons.refresh_rounded,
+                  size: 40,
+                  iconSize: 18,
+                  tooltip: 'Check again',
+                  onTap: _checking || _downloading || _installing ? null : _check,
+                ),
         ),
         if (_checking)
           Padding(
@@ -240,9 +299,21 @@ class _UpdateSheetState extends State<_UpdateSheet> {
             loading: _downloading || _installing,
             onPressed: _downloading || _installing ? null : _downloadAndInstall,
           ),
+          if (widget.auto) ...[
+            const SizedBox(height: 10),
+            SoftButton(
+              key: const Key('update-later'),
+              label: 'Later',
+              onPressed: _downloading || _installing
+                  ? null
+                  : () => Navigator.of(context).pop(),
+            ),
+          ],
           const SizedBox(height: 10),
           Text(
-            'Updates come straight from GitHub Releases, are signed with the same key as this build and install in place without losing your data.',
+            widget.auto
+                ? 'Update now or skip — Monee keeps working either way. You can update anytime from Settings → About.'
+                : 'Updates come straight from GitHub Releases, are signed with the same key as this build and install in place without losing your data.',
             textAlign: TextAlign.center,
             style: context.texts.bodySmall?.copyWith(fontSize: 11, height: 1.4),
           ),

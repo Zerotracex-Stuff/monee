@@ -914,6 +914,11 @@ class AppSettings {
   final Map<String, String> scanPayUpiTitles;
   final int scanPayRetrySeconds;
 
+  /// Version the user dismissed with "Later" on the auto update prompt, and
+  /// when they dismissed it (ISO-8601 UTC). Local only, never shared.
+  final String? updateSkippedVersion;
+  final String? updateSkippedAt;
+
   const AppSettings({
     this.themeMode = 'system',
     this.accent = 0xFF4FD8B8,
@@ -965,6 +970,8 @@ class AppSettings {
     this.scanPayUpiCategories = const {},
     this.scanPayUpiTitles = const {},
     this.scanPayRetrySeconds = kScanPayRetryDefaultSeconds,
+    this.updateSkippedVersion,
+    this.updateSkippedAt,
   });
 
   AppSettings copyWith({
@@ -1008,6 +1015,8 @@ class AppSettings {
     Map<String, String>? scanPayUpiCategories,
     Map<String, String>? scanPayUpiTitles,
     int? scanPayRetrySeconds,
+    Object? updateSkippedVersion = kUnset,
+    Object? updateSkippedAt = kUnset,
   }) =>
       AppSettings(
         themeMode: themeMode ?? this.themeMode,
@@ -1050,6 +1059,8 @@ class AppSettings {
         scanPayUpiCategories: scanPayUpiCategories ?? this.scanPayUpiCategories,
         scanPayUpiTitles: scanPayUpiTitles ?? this.scanPayUpiTitles,
         scanPayRetrySeconds: clampScanPayRetrySeconds(scanPayRetrySeconds ?? this.scanPayRetrySeconds),
+        updateSkippedVersion: updateSkippedVersion == kUnset ? this.updateSkippedVersion : updateSkippedVersion as String?,
+        updateSkippedAt: updateSkippedAt == kUnset ? this.updateSkippedAt : updateSkippedAt as String?,
       );
 
   Map<String, dynamic> toJson() => {
@@ -1093,6 +1104,8 @@ class AppSettings {
         'scanPayUpiCategories': scanPayUpiCategories,
         'scanPayUpiTitles': scanPayUpiTitles,
         'scanPayRetrySeconds': scanPayRetrySeconds,
+        'updateSkippedVersion': updateSkippedVersion,
+        'updateSkippedAt': updateSkippedAt,
       };
 
   factory AppSettings.fromJson(Map<String, dynamic> j) {
@@ -1165,6 +1178,8 @@ class AppSettings {
       scanPayUpiCategories: _decodeStringMap(j['scanPayUpiCategories']),
       scanPayUpiTitles: _decodeStringMap(j['scanPayUpiTitles']),
       scanPayRetrySeconds: clampScanPayRetrySeconds(j['scanPayRetrySeconds'] ?? kScanPayRetryDefaultSeconds),
+      updateSkippedVersion: j['updateSkippedVersion'] as String?,
+      updateSkippedAt: j['updateSkippedAt'] as String?,
     );
   }
 }

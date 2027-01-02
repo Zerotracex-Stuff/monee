@@ -144,7 +144,7 @@ Widget _shell(
     Builder(
       builder: (context) {
         onContext(context);
-        return MoneeShell(initialIndex: index);
+        return MoneeShell(initialIndex: index, autoCheckUpdates: false);
       },
     ),
     mode: mode,

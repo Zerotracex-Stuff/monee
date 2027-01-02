@@ -9,6 +9,7 @@ import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
 import '../app_version.dart';
+import 'models.dart';
 
 /// A newer GitHub release that can be downloaded and installed in place.
 class AppUpdate {
@@ -65,6 +66,19 @@ bool isNewerVersion(String candidate, String current) {
     if (a[i] != b[i]) return a[i] > b[i];
   }
   return false;
+}
+
+/// How long tapping Later on the automatic update prompt keeps the same
+/// version quiet before it is offered again on a later app open.
+const Duration kUpdateSnoozeDuration = Duration(hours: 24);
+
+/// True when [version] was dismissed with Later less than 24 hours ago.
+bool isUpdateSnoozed(AppSettings settings, String version, {DateTime? now}) {
+  if (settings.updateSkippedVersion != version) return false;
+  final skipped = DateTime.tryParse(settings.updateSkippedAt ?? '');
+  if (skipped == null) return false;
+  final elapsed = (now ?? DateTime.now()).toUtc().difference(skipped.toUtc());
+  return !elapsed.isNegative && elapsed < kUpdateSnoozeDuration;
 }
 
 String formatBytes(int bytes) {

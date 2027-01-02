@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/material.dart';
@@ -19,12 +20,18 @@ import '../theme/ambient_background.dart';
 import '../theme/app_theme.dart';
 import 'recede_route.dart';
 import 'ui.dart';
+import 'update_sheet.dart';
 
 class MoneeShell extends StatefulWidget {
   /// Tab shown first; defaults to Home. Used by marketing screenshots to
   /// capture each tab without simulating dock taps.
   final int initialIndex;
-  const MoneeShell({super.key, this.initialIndex = 0});
+
+  /// Whether to quietly check for a newer release after a cold open.
+  /// Screenshots and tests turn this off.
+  final bool autoCheckUpdates;
+
+  const MoneeShell({super.key, this.initialIndex = 0, this.autoCheckUpdates = true});
 
   @override
   State<MoneeShell> createState() => _MoneeShellState();
@@ -36,6 +43,11 @@ class _MoneeShellState extends State<MoneeShell>
   DateTime? _pausedAt;
   QuickAction? _deferredAction;
   late final Future<void> Function(QuickAction action) _quickHandler = _handleQuickAction;
+
+  late final AppState _app;
+  Timer? _autoUpdateTimer;
+  bool _autoUpdateArmed = false;
+  bool _autoUpdateDone = false;
 
   /// Unbounded controller eased to the selected tab index for the sliding pill.
   late final AnimationController _pill;
@@ -77,7 +89,46 @@ class _MoneeShellState extends State<MoneeShell>
       MoreTab(onOpenTab: _select),
     ];
     QuickActions.instance.bind(_quickHandler);
+    _app = context.read<AppState>();
+    _app.addListener(_onAppStateChanged);
     WidgetsBinding.instance.addPostFrameCallback((_) => _maybeAskReminderPermission());
+    WidgetsBinding.instance.addPostFrameCallback((_) => _armAutoUpdateCheck());
+  }
+
+  void _onAppStateChanged() {
+    if (!mounted) return;
+    _armAutoUpdateCheck();
+  }
+
+  /// Schedules the one-time update check for this app process, once onboarding
+  /// is done and the PIN lock (if any) has been unlocked.
+  void _armAutoUpdateCheck() {
+    if (!widget.autoCheckUpdates || _autoUpdateArmed || _autoUpdateDone) return;
+    final s = _app.settings;
+    if (!s.onboardingDone || !_app.unlocked) return;
+    if (s.demoMode) {
+      _autoUpdateDone = true;
+      return;
+    }
+    _autoUpdateArmed = true;
+    _autoUpdateTimer?.cancel();
+    _autoUpdateTimer = Timer(autoUpdatePromptDelay, _runAutoUpdateCheck);
+  }
+
+  Future<void> _runAutoUpdateCheck() async {
+    _autoUpdateArmed = false;
+    if (!mounted || _autoUpdateDone) return;
+    if (!_app.unlocked) return; // Re-armed by the state listener after unlock.
+    _autoUpdateDone = true;
+    final lifecycle = WidgetsBinding.instance.lifecycleState;
+    if (lifecycle != null && lifecycle != AppLifecycleState.resumed) return;
+    // Never interrupt a screen or sheet the user opened during the delay.
+    if (Navigator.of(context).canPop()) return;
+    try {
+      await maybeAutoPromptForUpdate(context, _app);
+    } catch (_) {
+      // Automatic checks stay silent on every failure.
+    }
   }
 
   /// Asks for the Android 13+ notification permission once, the first time the
@@ -158,6 +209,8 @@ class _MoneeShellState extends State<MoneeShell>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _autoUpdateTimer?.cancel();
+    _app.removeListener(_onAppStateChanged);
     QuickActions.instance.unbind(_quickHandler);
     _pill.dispose();
     _tabController.dispose();
