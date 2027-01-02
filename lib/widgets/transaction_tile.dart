@@ -20,6 +20,10 @@ class TransactionTile extends StatelessWidget {
   final bool heroEnabled;
   final bool showDate;
 
+  /// Optional widget rendered under the row inside the same tile, e.g. the
+  /// inline Retry / Cancel footer for an auto-recorded Scan & pay expense.
+  final Widget? footer;
+
   const TransactionTile({
     super.key,
     required this.tx,
@@ -29,6 +33,7 @@ class TransactionTile extends StatelessWidget {
     this.selecting = false,
     this.heroEnabled = false,
     this.showDate = false,
+    this.footer,
   });
 
   @override
@@ -89,20 +94,25 @@ class TransactionTile extends StatelessWidget {
 
     return Material(
       color: Colors.transparent,
-      child: InkWell(
-        borderRadius: BorderRadius.circular(16),
-        onTap: onTap,
-        onLongPress: onLongPress,
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 180),
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-          decoration: BoxDecoration(
-            color: selected ? context.colors.primary.withValues(alpha: 0.10) : Colors.transparent,
-            borderRadius: BorderRadius.circular(16),
-          ),
-          child: Row(
-            children: [
-              leading,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 180),
+        decoration: BoxDecoration(
+          color: selected ? context.colors.primary.withValues(alpha: 0.10) : Colors.transparent,
+          borderRadius: BorderRadius.circular(16),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            InkWell(
+              borderRadius: BorderRadius.circular(16),
+              onTap: onTap,
+              onLongPress: onLongPress,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                child: Row(
+                  children: [
+                    leading,
               const SizedBox(width: 12),
               Expanded(
                 child: Column(
@@ -191,8 +201,12 @@ class TransactionTile extends StatelessWidget {
                   ],
                 ],
               ),
-            ],
-          ),
+                  ],
+                ),
+              ),
+            ),
+            if (footer != null) footer!,
+          ],
         ),
       ),
     );

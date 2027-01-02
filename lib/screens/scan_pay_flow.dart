@@ -77,6 +77,8 @@ class _ScanPaySheetState extends State<ScanPaySheet> {
   String? _photoPath;
   bool _paying = false;
   bool _saving = false;
+  String? _launchedUri;
+  String? _launchedPackage;
 
   @override
   void initState() {
@@ -195,7 +197,11 @@ class _ScanPaySheetState extends State<ScanPaySheet> {
     }
 
     FocusScope.of(context).unfocus();
-    setState(() => _paying = true);
+    setState(() {
+      _paying = true;
+      _launchedUri = uri;
+      _launchedPackage = state.settings.defaultUpiAppPackage;
+    });
 
     if (widget.payHandler != null) {
       bool opened = false;
@@ -288,6 +294,19 @@ class _ScanPaySheetState extends State<ScanPaySheet> {
         goalContribution: false,
       );
       await state.saveTransaction(tx);
+      final launchedUri = _launchedUri;
+      if (launchedUri != null) {
+        try {
+          await state.registerUpiAttempt(
+            txId: id,
+            uri: launchedUri,
+            packageName: _launchedPackage,
+          );
+        } catch (_) {
+          // The expense is recorded; without the attempt the row simply has
+          // no inline Retry / Cancel.
+        }
+      }
       try {
         await state.rememberScanPayChoice(account.id, category.id);
         await state.rememberScanPayPayee(

@@ -21,6 +21,7 @@ import 'quick_actions.dart';
 import 'reminder_service.dart';
 import 'security_service.dart';
 import 'upi.dart';
+import 'upi_launcher.dart';
 
 const String kPrefsKey = 'monee_settings';
 const String kFallbackExpenseCategory = 'cat_uncategorized';
@@ -97,6 +98,12 @@ class AppState extends ChangeNotifier {
   List<TxTemplate> templates = [];
   List<ScannerTemplate> scannerTemplates = [];
   List<ActivityLog> activity = [];
+
+  final Map<String, UpiAttempt> _upiAttempts = {};
+  DateTime Function() upiAttemptClock = DateTime.now;
+
+  /// Test hook that replaces the native UPI launch on Retry.
+  Future<UpiLaunchOutcome> Function(String uri, String? packageName)? upiRetryLauncher;
 
   bool _secretsRevealed = false;
   bool _servicesPaused = false;
@@ -199,6 +206,13 @@ class AppState extends ChangeNotifier {
     activity = (await _db.selectAll('activity_log', orderBy: 'timestamp DESC'))
         .map(ActivityLog.fromMap)
         .toList();
+    _upiAttempts.clear();
+    for (final row in await _db.selectAll('upi_attempts')) {
+      final attempt = UpiAttempt.fromMap(row);
+      if (attempt.txId.isEmpty || attempt.uri.isEmpty) continue;
+      _upiAttempts[attempt.txId] = attempt;
+    }
+    await _pruneUpiAttempts();
     unlocked = !settings.pinEnabled;
     initialized = true;
     await SecurityService.instance.setSecureScreen(settings.hideInRecents);
@@ -214,10 +228,12 @@ class AppState extends ChangeNotifier {
     if (next.hideInRecents != settings.hideInRecents) {
       SecurityService.instance.setSecureScreen(next.hideInRecents);
     }
+    final retryWindowChanged = next.scanPayRetrySeconds != settings.scanPayRetrySeconds;
     settings = next;
     if (next.hiddenAccountIds.isEmpty) _secretsRevealed = false;
     Haptics.enabled = next.haptics;
     await _persistSettings();
+    if (retryWindowChanged && initialized) await _pruneUpiAttempts();
     notifyListeners();
   }
 
@@ -316,6 +332,111 @@ class AppState extends ChangeNotifier {
       scanPayUpiCategories: const {},
       scanPayUpiTitles: const {},
     ));
+  }
+
+  // ---------------------------------------------------------------------------
+  // Scan & pay retry / cancel window
+  // ---------------------------------------------------------------------------
+
+  DateTime upiAttemptDeadline(UpiAttempt attempt) =>
+      attempt.startedAt.add(Duration(seconds: settings.scanPayRetrySeconds));
+
+  Duration upiAttemptRemaining(UpiAttempt attempt, {DateTime? now}) {
+    final left = upiAttemptDeadline(attempt).difference(now ?? upiAttemptClock());
+    return left.isNegative ? Duration.zero : left;
+  }
+
+  /// Active retry/cancel attempt for [txId], or null once its window expired
+  /// or its transaction was deleted.
+  UpiAttempt? upiAttemptFor(String txId) {
+    final attempt = _upiAttempts[txId];
+    if (attempt == null || txById(txId) == null) return null;
+    if (upiAttemptRemaining(attempt) <= Duration.zero) return null;
+    return attempt;
+  }
+
+  /// Remembers the UPI link used for a freshly recorded Scan & pay expense so
+  /// it can be reopened from Activity while the retry window is open.
+  Future<void> registerUpiAttempt({
+    required String txId,
+    required String uri,
+    String? packageName,
+    DateTime? startedAt,
+  }) async {
+    final attempt = UpiAttempt(
+      txId: txId,
+      uri: uri,
+      packageName: packageName,
+      startedAt: startedAt ?? upiAttemptClock(),
+    );
+    _upiAttempts[txId] = attempt;
+    try {
+      await _db.upsert('upi_attempts', attempt.toMap());
+    } catch (_) {
+      // Best-effort persistence; the in-memory copy still works this session.
+    }
+    notifyListeners();
+  }
+
+  /// Reopens the same UPI link in the same app without adding another expense,
+  /// and restarts the retry window when the app opens.
+  Future<UpiLaunchOutcome> retryUpiAttempt(
+    String txId, {
+    Future<UpiLaunchOutcome> Function(String uri, String? packageName)? launcher,
+  }) async {
+    final attempt = _upiAttempts[txId];
+    if (attempt == null || txById(txId) == null) return UpiLaunchOutcome.failed;
+    if (upiAttemptRemaining(attempt) <= Duration.zero) return UpiLaunchOutcome.failed;
+    final open = launcher ??
+        upiRetryLauncher ??
+        (String uri, String? packageName) => UpiLauncher.openUpiPay(uri, packageName: packageName);
+    final outcome = await open(attempt.uri, attempt.packageName);
+    if (outcome != UpiLaunchOutcome.started) return outcome;
+    final next = attempt.copyWith(startedAt: upiAttemptClock());
+    _upiAttempts[txId] = next;
+    try {
+      await _db.upsert('upi_attempts', next.toMap());
+    } catch (_) {
+      // Best-effort persistence.
+    }
+    notifyListeners();
+    return outcome;
+  }
+
+  /// Deletes an auto-recorded expense and ends its retry window. Keeps the
+  /// usual undo snapshot so the row can be restored from the snackbar.
+  Future<bool> cancelUpiAttempt(String txId) async {
+    if (_upiAttempts.remove(txId) != null) {
+      await _deleteUpiAttemptRow(txId);
+    }
+    if (txById(txId) == null) {
+      notifyListeners();
+      return false;
+    }
+    await deleteTransaction(txId);
+    return true;
+  }
+
+  Future<void> _deleteUpiAttemptRow(String txId) async {
+    try {
+      await _db.deleteWhere('upi_attempts', 'txId = ?', [txId]);
+    } catch (_) {
+      // Database may not be open in lightweight tests.
+    }
+  }
+
+  Future<void> _pruneUpiAttempts() async {
+    final now = upiAttemptClock();
+    final expired = <String>[];
+    _upiAttempts.forEach((txId, attempt) {
+      if (txById(txId) == null || upiAttemptRemaining(attempt, now: now) <= Duration.zero) {
+        expired.add(txId);
+      }
+    });
+    for (final txId in expired) {
+      _upiAttempts.remove(txId);
+      await _deleteUpiAttemptRow(txId);
+    }
   }
 
   // ---------------------------------------------------------------------------
@@ -846,11 +967,15 @@ class AppState extends ChangeNotifier {
     _undoLabel = tx.title;
     _allTransactions.removeWhere((t) => t.id == id);
     await _db.deleteById('transactions', id);
+    if (_upiAttempts.remove(id) != null) await _deleteUpiAttemptRow(id);
     if (tx.linkedId != null) {
       final partner = txById(tx.linkedId);
       if (partner != null) {
         _allTransactions.removeWhere((t) => t.id == partner.id);
         await _db.deleteById('transactions', partner.id);
+        if (_upiAttempts.remove(partner.id) != null) {
+          await _deleteUpiAttemptRow(partner.id);
+        }
       }
     }
     if (log) {
@@ -1981,6 +2106,7 @@ class AppState extends ChangeNotifier {
     templates = [];
     scannerTemplates = [];
     activity = [];
+    _upiAttempts.clear();
     _undoTx = null;
     _secretsRevealed = false;
     if (!keepSettings) {

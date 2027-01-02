@@ -44,6 +44,9 @@ class _TestScanPayState extends AppState {
   String? rememberedPayeeAddress;
   String? rememberedPayeeCategoryId;
   String? rememberedPayeeTitle;
+  String? registeredTxId;
+  String? registeredUri;
+  String? registeredPackage;
 
   @override
   List<Account> get scanPayAccounts => [_account];
@@ -81,6 +84,18 @@ class _TestScanPayState extends AppState {
   Future<void> rememberScanPayChoice(String accountId, String categoryId) async {
     rememberedAccountId = accountId;
     rememberedCategoryId = categoryId;
+  }
+
+  @override
+  Future<void> registerUpiAttempt({
+    required String txId,
+    required String uri,
+    String? packageName,
+    DateTime? startedAt,
+  }) async {
+    registeredTxId = txId;
+    registeredUri = uri;
+    registeredPackage = packageName;
   }
 
   @override
@@ -261,6 +276,23 @@ void main() {
       expect(settings.scanPayCategoryId, isNull);
       expect(settings.scanPayLastAccountId, isNull);
       expect(settings.scanPayLastCategoryId, isNull);
+      expect(settings.scanPayRetrySeconds, 60);
+      expect(kScanPayRetryMinSeconds, 15);
+      expect(kScanPayRetryMaxSeconds, 300);
+    });
+
+    test('retry window round trips and clamps to its bounds', () {
+      final restored = AppSettings.fromJson(const AppSettings(scanPayRetrySeconds: 120).toJson());
+      expect(restored.scanPayRetrySeconds, 120);
+      expect(const AppSettings().copyWith(scanPayRetrySeconds: 75).scanPayRetrySeconds, 75);
+      expect(AppSettings.fromJson(const {'scanPayRetrySeconds': 5}).scanPayRetrySeconds, 15);
+      expect(AppSettings.fromJson(const {'scanPayRetrySeconds': 9999}).scanPayRetrySeconds, 300);
+      expect(AppSettings.fromJson(const {'scanPayRetrySeconds': 'junk'}).scanPayRetrySeconds, 60);
+      expect(const AppSettings().copyWith(scanPayRetrySeconds: 1).scanPayRetrySeconds, 15);
+      expect(retryWindowLabel(45), '45 seconds');
+      expect(retryWindowLabel(60), '1 minute');
+      expect(retryWindowLabel(120), '2 minutes');
+      expect(retryWindowLabel(90), '1 minute 30 s');
     });
 
     test('round trips through JSON and keeps legacy JSON compatible', () {
@@ -506,6 +538,11 @@ void main() {
       expect(state.rememberedPayeeAddress, 'chaiwala@okaxis');
       expect(state.rememberedPayeeCategoryId, 'cat_food');
       expect(state.rememberedPayeeTitle, 'Chai Wala');
+      // The exact link launched for this expense is kept so Activity can
+      // retry it without rebuilding or adding another entry.
+      expect(state.registeredTxId, tx.id);
+      expect(state.registeredUri, launched.single);
+      expect(state.registeredPackage, isNull);
     });
 
     testWidgets('open-amount QR needs a typed amount and sends the edited title as note', (tester) async {

@@ -807,10 +807,69 @@ const String kScanPayModeLast = 'last';
 const String kScanPayModeFixed = 'fixed';
 const String kScanPayModeAsk = 'ask';
 
+/// Bounds and default for the inline Retry / Cancel window shown on Activity
+/// after Scan & pay auto-records an expense.
+const int kScanPayRetryDefaultSeconds = 60;
+const int kScanPayRetryMinSeconds = 15;
+const int kScanPayRetryMaxSeconds = 300;
+const int kScanPayRetryStepSeconds = 5;
+
+int clampScanPayRetrySeconds(dynamic value) {
+  final seconds = value is num ? value.round() : kScanPayRetryDefaultSeconds;
+  return seconds.clamp(kScanPayRetryMinSeconds, kScanPayRetryMaxSeconds);
+}
+
+/// Short label such as "45 seconds", "1 minute" or "1 min 30 s".
+String retryWindowLabel(int seconds) {
+  if (seconds < 60) return '$seconds seconds';
+  final minutes = seconds ~/ 60;
+  final rest = seconds % 60;
+  final minutePart = '$minutes minute${minutes == 1 ? '' : 's'}';
+  return rest == 0 ? minutePart : '$minutePart $rest s';
+}
+
 String _scanPayMode(dynamic value) {
   final text = value?.toString();
   if (text == kScanPayModeFixed || text == kScanPayModeAsk) return text!;
   return kScanPayModeLast;
+}
+
+/// A Scan & pay payment that can still be retried or cancelled from its
+/// Activity row. Stored outside the transaction so deleting the expense never
+/// leaves a dangling retry link behind.
+class UpiAttempt {
+  final String txId;
+  final String uri;
+  final String? packageName;
+  final DateTime startedAt;
+
+  const UpiAttempt({
+    required this.txId,
+    required this.uri,
+    required this.packageName,
+    required this.startedAt,
+  });
+
+  UpiAttempt copyWith({DateTime? startedAt}) => UpiAttempt(
+        txId: txId,
+        uri: uri,
+        packageName: packageName,
+        startedAt: startedAt ?? this.startedAt,
+      );
+
+  Map<String, Object?> toMap() => {
+        'txId': txId,
+        'uri': uri,
+        'packageName': packageName,
+        'startedAt': startedAt.toIso8601String(),
+      };
+
+  factory UpiAttempt.fromMap(Map<String, dynamic> m) => UpiAttempt(
+        txId: (m['txId'] ?? '') as String,
+        uri: (m['uri'] ?? '') as String,
+        packageName: m['packageName'] as String?,
+        startedAt: parseDate(m['startedAt']),
+      );
 }
 
 class AppSettings {
@@ -853,6 +912,7 @@ class AppSettings {
   final String? defaultUpiAppLabel;
   final Map<String, String> scanPayUpiCategories;
   final Map<String, String> scanPayUpiTitles;
+  final int scanPayRetrySeconds;
 
   const AppSettings({
     this.themeMode = 'system',
@@ -904,6 +964,7 @@ class AppSettings {
     this.defaultUpiAppLabel,
     this.scanPayUpiCategories = const {},
     this.scanPayUpiTitles = const {},
+    this.scanPayRetrySeconds = kScanPayRetryDefaultSeconds,
   });
 
   AppSettings copyWith({
@@ -946,6 +1007,7 @@ class AppSettings {
     Object? defaultUpiAppLabel = kUnset,
     Map<String, String>? scanPayUpiCategories,
     Map<String, String>? scanPayUpiTitles,
+    int? scanPayRetrySeconds,
   }) =>
       AppSettings(
         themeMode: themeMode ?? this.themeMode,
@@ -987,6 +1049,7 @@ class AppSettings {
         defaultUpiAppLabel: defaultUpiAppLabel == kUnset ? this.defaultUpiAppLabel : defaultUpiAppLabel as String?,
         scanPayUpiCategories: scanPayUpiCategories ?? this.scanPayUpiCategories,
         scanPayUpiTitles: scanPayUpiTitles ?? this.scanPayUpiTitles,
+        scanPayRetrySeconds: clampScanPayRetrySeconds(scanPayRetrySeconds ?? this.scanPayRetrySeconds),
       );
 
   Map<String, dynamic> toJson() => {
@@ -1029,6 +1092,7 @@ class AppSettings {
         'defaultUpiAppLabel': defaultUpiAppLabel,
         'scanPayUpiCategories': scanPayUpiCategories,
         'scanPayUpiTitles': scanPayUpiTitles,
+        'scanPayRetrySeconds': scanPayRetrySeconds,
       };
 
   factory AppSettings.fromJson(Map<String, dynamic> j) {
@@ -1100,6 +1164,7 @@ class AppSettings {
       defaultUpiAppLabel: j['defaultUpiAppLabel'] as String?,
       scanPayUpiCategories: _decodeStringMap(j['scanPayUpiCategories']),
       scanPayUpiTitles: _decodeStringMap(j['scanPayUpiTitles']),
+      scanPayRetrySeconds: clampScanPayRetrySeconds(j['scanPayRetrySeconds'] ?? kScanPayRetryDefaultSeconds),
     );
   }
 }

@@ -19,7 +19,7 @@ class DatabaseService {
     final path = p.join(dir, 'monee.db');
     _db = await openDatabase(
       path,
-      version: 2,
+      version: 3,
       onCreate: (db, version) async {
         await db.execute('''
           CREATE TABLE accounts (
@@ -149,6 +149,7 @@ class DatabaseService {
             timestamp TEXT NOT NULL
           )
         ''');
+        await db.execute(_createUpiAttemptsTable);
         await db.execute('CREATE INDEX idx_tx_date ON transactions(date)');
         await db.execute('CREATE INDEX idx_tx_account ON transactions(accountId)');
         await db.execute('CREATE INDEX idx_tx_category ON transactions(categoryId)');
@@ -157,9 +158,21 @@ class DatabaseService {
         if (oldVersion < 2) {
           await db.execute('ALTER TABLE transactions ADD COLUMN excludeFromBudget INTEGER NOT NULL DEFAULT 0');
         }
+        if (oldVersion < 3) {
+          await db.execute(_createUpiAttemptsTable);
+        }
       },
     );
   }
+
+  static const String _createUpiAttemptsTable = '''
+    CREATE TABLE IF NOT EXISTS upi_attempts (
+      txId TEXT PRIMARY KEY,
+      uri TEXT NOT NULL,
+      packageName TEXT,
+      startedAt TEXT NOT NULL
+    )
+  ''';
 
   Future<List<Map<String, dynamic>>> selectAll(String table, {String? orderBy}) async {
     final rows = await db.query(table, orderBy: orderBy);
@@ -189,6 +202,7 @@ class DatabaseService {
       'templates',
       'scanner_templates',
       'activity_log',
+      'upi_attempts',
     ];
     for (final table in tables) {
       await db.delete(table);

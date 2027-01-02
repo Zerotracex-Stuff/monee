@@ -6,6 +6,7 @@ import '../data/app_state.dart';
 import '../data/models.dart';
 import '../theme/app_theme.dart';
 import '../widgets/recede_route.dart';
+import '../widgets/retry_cancel_bar.dart';
 import '../widgets/transaction_tile.dart';
 import '../widgets/ui.dart';
 import 'transaction_detail.dart';
@@ -138,6 +139,18 @@ class _ActivityTabState extends State<ActivityTab> {
     _exitSelection();
     Haptics.medium();
     showMoneeSnack(context, 'Deleted ${ids.length} transaction${ids.length == 1 ? '' : 's'}');
+  }
+
+  Future<void> _cancelUpiAttempt(AppState state, String txId) async {
+    final removed = await state.cancelUpiAttempt(txId);
+    if (!removed || !mounted) return;
+    Haptics.medium();
+    showMoneeSnack(
+      context,
+      'Payment removed',
+      actionLabel: 'Undo',
+      onAction: () => state.undoDeleteTransaction(),
+    );
   }
 
   Future<void> _openFilters() async {
@@ -536,6 +549,12 @@ class _ActivityTabState extends State<ActivityTab> {
                               selected: _selected.contains(group.items[i].id),
                               selecting: _selecting,
                               heroEnabled: true,
+                              footer: !_selecting && state.upiAttemptFor(group.items[i].id) != null
+                                  ? RetryCancelBar(
+                                      txId: group.items[i].id,
+                                      onCancel: () => _cancelUpiAttempt(state, group.items[i].id),
+                                    )
+                                  : null,
                               onTap: () {
                                 if (_selecting) {
                                   _toggleSelect(group.items[i]);

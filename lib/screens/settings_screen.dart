@@ -566,6 +566,73 @@ class SettingsScreen extends StatelessWidget {
     ));
   }
 
+  Future<void> _pickScanPayRetryWindow(BuildContext context) async {
+    final state = context.read<AppState>();
+    var seconds = state.settings.scanPayRetrySeconds;
+    await showGlassSheet<void>(context, (sheetContext) {
+      return StatefulBuilder(
+        builder: (context, setSheetState) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const SheetHeader(
+                title: 'Retry & cancel window',
+                subtitle: 'Show inline Retry and Cancel on Activity for this long after Scan & Pay records a payment.',
+              ),
+              const SizedBox(height: 10),
+              Center(
+                child: Text(
+                  retryWindowLabel(seconds),
+                  key: const Key('scan-pay-retry-value'),
+                  style: context.texts.headlineSmall?.copyWith(
+                    fontFamily: 'Sora',
+                    color: context.colors.primary,
+                  ),
+                ),
+              ),
+              Slider(
+                key: const Key('scan-pay-retry-slider'),
+                value: seconds.toDouble().clamp(
+                  kScanPayRetryMinSeconds.toDouble(),
+                  kScanPayRetryMaxSeconds.toDouble(),
+                ).toDouble(),
+                min: kScanPayRetryMinSeconds.toDouble(),
+                max: kScanPayRetryMaxSeconds.toDouble(),
+                divisions: (kScanPayRetryMaxSeconds - kScanPayRetryMinSeconds) ~/ kScanPayRetryStepSeconds,
+                label: retryWindowLabel(seconds),
+                onChanged: (value) {
+                  final next = ((value / kScanPayRetryStepSeconds).round() * kScanPayRetryStepSeconds)
+                      .clamp(kScanPayRetryMinSeconds, kScanPayRetryMaxSeconds);
+                  setSheetState(() => seconds = next);
+                },
+                onChangeEnd: (value) {
+                  final next = ((value / kScanPayRetryStepSeconds).round() * kScanPayRetryStepSeconds)
+                      .clamp(kScanPayRetryMinSeconds, kScanPayRetryMaxSeconds);
+                  Haptics.tap();
+                  state.updateSettings(state.settings.copyWith(scanPayRetrySeconds: next));
+                },
+              ),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+                child: Text(
+                  'Applies to payments already showing Retry and Cancel too. Default is 1 minute.',
+                  style: context.texts.bodySmall?.copyWith(fontSize: 11.5),
+                ),
+              ),
+              const SizedBox(height: 18),
+              GradientButton(
+                label: 'Done',
+                icon: Icons.check_rounded,
+                onPressed: () => Navigator.pop(sheetContext),
+              ),
+              const SizedBox(height: 4),
+            ],
+          );
+        },
+      );
+    });
+  }
+
   Future<void> _resetScanPayRemembered(BuildContext context) async {
     final state = context.read<AppState>();
     await state.resetScanPayRemembered();
@@ -915,6 +982,16 @@ class SettingsScreen extends StatelessWidget {
                   subtitle: _scanPayUpiAppSummary(state),
                   trailing: const Icon(Icons.chevron_right_rounded, size: 20),
                   onTap: () => _pickScanPayUpiApp(context),
+                ),
+                Divider(height: 1, indent: 60, color: context.colors.outline.withValues(alpha: 0.18)),
+                SettingTile(
+                  key: const Key('setting-scan-pay-retry-window'),
+                  icon: Icons.timer_outlined,
+                  iconColor: MoneeColors.mintDeep,
+                  title: 'Retry & cancel window',
+                  subtitle: 'Inline Retry and Cancel on Activity · ${retryWindowLabel(s.scanPayRetrySeconds)}',
+                  trailing: const Icon(Icons.chevron_right_rounded, size: 20),
+                  onTap: () => _pickScanPayRetryWindow(context),
                 ),
                 Divider(height: 1, indent: 60, color: context.colors.outline.withValues(alpha: 0.18)),
                 SettingTile(
